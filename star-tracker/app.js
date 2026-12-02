@@ -3,6 +3,7 @@
 
     const U = window.SpaceUI, O = window.SpaceOrbit, PGM = window.StarPGM;
     const el = id => document.getElementById(id);
+    const updateOrbitLinks = U.orbitDestinations(el('orbit-links'), 'star-tracker', 'btn small ghost');
     const initialTime = Date.UTC(2026, 10, 19);
     const inputs = [...document.querySelectorAll('[data-setting]')];
     const cameraInputs = inputs.filter(input => !['threshold', 'minimum', 'blind', 'format'].includes(input.id));
@@ -42,6 +43,7 @@
     }
 
     function updateClock() {
+        updateOrbitLinks(source, time, editor.el_);
         const elapsed = Math.max(0, Math.floor((time - epoch) / 1000));
         el('timeline').value = elapsed;
         text('elapsed', '+' + clock(elapsed));
@@ -379,6 +381,23 @@
         }
     }
 
+    let pinned = null;
+    function displayPin() {
+        const match = pinned && last?.solution.matches?.find(m => m.hip === pinned.hip);
+        const ring = el('match-ring');
+        ring.hidden = !match;
+        el('pin-readout').hidden = !pinned;
+        if (!pinned) return;
+        if (match) {
+            ring.style.left = ((match.x + 0.5) / last.width * 100) + '%';
+            ring.style.top = ((match.y + 0.5) / last.height * 100) + '%';
+        }
+        text('pin-label', pinned.label + (match
+            ? ' · centroid (' + match.x.toFixed(2) + ', ' + match.y.toFixed(2) + ') px · residual ' + arcsec(match.error)
+            : ' · no match in this frame'));
+    }
+    el('clear-pin').onclick = () => { pinned = null; displayPin(); el('matches-detail').querySelector('summary').focus(); };
+
     function metrics(frame) {
         const { estimate, truth, solution, stats, error } = frame;
         const count = solution.matches?.length || 0;
@@ -403,12 +422,17 @@
         text('fit-trusted', estimate ? `${trusted} trusted · ${count - trusted} down-weighted` : '');
         text('fit-stats', estimate ? `${count} catalog matches · total rotation error ${arcsec(error?.total)} · ${Math.round(frame.duration)} ms solve`
             : `${solution.detections.length} candidate centroids · ${Math.round(frame.duration)} ms solve`);
-        const rows = solution.matches?.map(m => {
+        const rows = (solution.matches || []).map(m => {
             const cells = [m.name ? `${m.name} · HIP ${m.hip}` : `HIP ${m.hip}`, m.mag.toFixed(2), m.inst.toFixed(2),
                 m.x.toFixed(2), m.y.toFixed(2), m.snr.toFixed(1), m.error.toFixed(1),
                 (m.weight * 100).toFixed(0) + '%' + (m.blended ? ' · blend' : '')];
-            return U.h('tr', {}, cells.map(cell => U.h('td', { text: cell })));
-        }) || [U.h('tr', {}, U.h('td', { colspan: 8, text: 'No identified stars in this frame.' }))];
+            const label = cells.shift();
+            const button = U.h('button', { type: 'button', class: 'link', text: label, 'aria-label': 'Locate ' + label,
+                onclick: () => { pinned = { hip: m.hip, label }; displayPin(); el('clear-pin').focus(); } });
+            return U.h('tr', {}, U.h('td', {}, button), cells.map(cell => U.h('td', { text: cell })));
+        });
+        if (!rows.length) rows.push(U.h('tr', {}, U.h('td', { colspan: 8, text: 'No identified stars in this frame.' })));
+        displayPin();
         el('matches').replaceChildren(...rows);
         text('env-altitude', stats ? stats.altitude.toFixed(1) + ' km' : '—');
         text('env-limb', degree(stats?.limb));
@@ -441,7 +465,11 @@
             setSettings(data.settings);
             text('catalog-count', data.count.toLocaleString());
             for (const id of ['scenario', 'play', 'back', 'step', 'timeline', 'jump', 'import-frame']) el(id).disabled = false;
-            request({ name: 'clear' });
+            if (handoff) {
+                el('scenario').value = '';
+                requestProfile();
+                request({ reset: true });
+            } else request({ name: 'clear' });
             return;
         }
         if (data.type === 'profile') {
@@ -570,6 +598,7 @@
     });
     el('orbit-strip').addEventListener('pointermove', event => { if (dragging) moveTo(stripTime(event)); });
     el('orbit-strip').addEventListener('pointerup', () => { dragging = false; });
+    el('orbit-strip').addEventListener('lostpointercapture', () => { dragging = false; });
     new ResizeObserver(drawStrip).observe(el('orbit-strip'));
     el('back').addEventListener('click', () => {
         play(false);

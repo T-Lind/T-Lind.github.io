@@ -124,3 +124,21 @@ test('catalog snapshot is complete and conjunction screening finds a planted app
     assert(res.events[0].miss > 0.5 && res.events[0].miss < 2.5, `miss ${res.events[0].miss}`);
     assert(Math.abs(res.events[0].ric.i) > Math.abs(res.events[0].ric.c), 'trailing twin separates mostly in-track');
 });
+
+test('hub presets offer the star tracker only within its orbit envelope', () => {
+    for (const preset of O.PRESETS) {
+        const source = U.presetSource(preset.id, new Date('2026-10-23T00:00:00Z'));
+        assert.equal(O.supportsStarTracker(O.elementsOf(O.satrecFromSource(source))), preset.group === 'LEO', preset.name);
+    }
+});
+
+test('invalid element records report an import error while valid neighbors remain usable', () => {
+    const valid = { OBJECT_NAME: 'TEST', NORAD_CAT_ID: 12345, EPOCH: '2026-10-23T00:00:00',
+        MEAN_MOTION: 15, ECCENTRICITY: 0.001, INCLINATION: 52, RA_OF_ASC_NODE: 1,
+        ARG_OF_PERICENTER: 0, MEAN_ANOMALY: 0 };
+    const imported = O.parseElements(JSON.stringify([{ ...valid, EPOCH: 'missing' }, valid]));
+    assert.equal(imported.errors.length, 1);
+    assert.equal(imported.sets.length, 1);
+    assert.equal(imported.sets[0].name, 'TEST');
+    assert.equal(O.parseTLE('1 incomplete\n2 incomplete').sets.length, 0);
+});

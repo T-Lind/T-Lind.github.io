@@ -17,8 +17,9 @@
         <div class="crumb"><a href="../space/">Space environment tools</a> / Trapped radiation</div>
         <h1>Van Allen Belt Radiation</h1>
         <p>Compare orbits against the NASA AE8/AP8 trapped electron and proton models. See orbit-averaged spectra, mission fluence, total ionizing dose behind shielding, South Atlantic Anomaly passes and where each orbit sits in the belts.</p>
-        <a class="btn small ghost orbit-handoff" id="open-debris" hidden>Open in Debris Visualizer &rarr;</a>
+        <nav id="orbit-links" class="orbit-links" aria-label="Open this orbit in another tool" hidden></nav>
     </div>
+    <a class="btn ghost jump-controls" href="#controls">Cases and mission settings</a>
     <div class="badges" aria-label="Models in use">
         <span class="badge">Belts <b>AE8 / AP8</b></span>
         <span class="badge">Field <b id="badge-field">IGRF 1970</b></span>
@@ -28,8 +29,9 @@
 </header>
 
 <div class="tool-body">
-    <aside class="tool-panel" aria-label="Analysis inputs">
+    <aside class="tool-panel" id="controls" tabindex="-1" aria-label="Analysis inputs">
         <div class="tool-panel-inner">
+            <a class="btn ghost jump-controls back-to-results" href="#main">Back to results ↑</a>
             <section class="sect" aria-labelledby="h-cases">
                 <h2 id="h-cases">Orbit cases <span class="n" id="case-count">0 / 6</span></h2>
                 <ul class="cases" id="cases"></ul>
@@ -103,7 +105,7 @@
         </div>
     </aside>
 
-    <main class="tool-main" id="main">
+    <main class="tool-main" id="main" tabindex="-1">
         <section class="card" aria-labelledby="h-summary">
             <div class="card-head">
                 <h2 id="h-summary">Summary</h2>
@@ -112,6 +114,7 @@
                     <button type="button" class="btn small ghost" id="export-summary">Export CSV</button>
                 </div>
             </div>
+            <p class="callout info" id="pending-results" hidden>Inputs have changed. The results and CSV exports below describe the last completed run.</p>
             <div class="card-body flush table-wrap">
                 <table class="data" id="summary">
                     <thead></thead>
@@ -160,6 +163,15 @@
                 <div class="plots" style="grid-template-columns:1fr">
                     <div class="plot-cell"><h3>Total ionizing dose vs aluminium thickness <span class="sub" id="dose-sub"></span></h3><div id="plot-dose" class="tall"></div></div>
                 </div>
+                <section class="shield-compare" id="shield-compare" aria-labelledby="shield-title" hidden>
+                    <h3 id="shield-title">Compare two shield thicknesses</h3>
+                    <div class="row">
+                        <label class="fld"><span>Starting aluminium</span><select id="shield-from"></select></label>
+                        <label class="fld"><span>Comparison aluminium</span><select id="shield-to"></select></label>
+                    </div>
+                    <output id="shield-change"></output>
+                    <div class="shield-bars" id="shield-bars"></div>
+                </section>
                 <div class="table-wrap"><table class="data" id="dose-table"></table></div>
             </div>
 

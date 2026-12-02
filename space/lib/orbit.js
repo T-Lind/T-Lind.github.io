@@ -24,6 +24,13 @@
         return sum % 10;
     }
 
+    function checkRecord(record) {
+        const values = [record.jdsatepoch, record.no, record.ecco, record.inclo, record.nodeo, record.argpo, record.mo, record.bstar];
+        if (!values.every(Number.isFinite) || record.no <= 0 || record.ecco < 0 || record.ecco >= 1)
+            throw new Error('Check the element epoch, mean motion, eccentricity and angles.');
+        return record;
+    }
+
     /** Parse one or more two- or three-line element sets. Returns {sets, errors}. */
     function parseTLE(text) {
         const lines = String(text).replace(/\r/g, '').split('\n').map(l => l.replace(/\s+$/, '')).filter(l => l.trim());
@@ -41,7 +48,7 @@
                 }
                 if (l1.slice(2, 7) !== l2.slice(2, 7)) set.warnings.push('Catalog numbers on lines 1 and 2 differ.');
                 try {
-                    set.satrec = sat.twoline2satrec(l1, l2);
+                    set.satrec = checkRecord(sat.twoline2satrec(l1, l2));
                     if (set.satrec.error) throw new Error('SGP4 initialisation error ' + set.satrec.error);
                     if (!set.name) set.name = 'NORAD ' + set.satrec.satnum;
                     sets.push(set);
@@ -59,14 +66,14 @@
     function parseOMM(text) {
         let doc;
         try { doc = JSON.parse(text); } catch (err) { return { sets: [], errors: ['Not valid JSON: ' + err.message] }; }
-        const records = Array.isArray(doc) ? doc : Array.isArray(doc.objects) ? doc.objects : [doc];
+        const records = Array.isArray(doc) ? doc : Array.isArray(doc?.objects) ? doc.objects : [doc];
         const sets = [], errors = [];
         records.forEach((r, k) => {
             try {
                 if (r.MEAN_MOTION == null || r.EPOCH == null) throw new Error('missing EPOCH or MEAN_MOTION');
                 const omm = Object.assign({ EPHEMERIS_TYPE: 0, CLASSIFICATION_TYPE: 'U', ELEMENT_SET_NO: 999, BSTAR: 0, MEAN_MOTION_DOT: 0, MEAN_MOTION_DDOT: 0 }, r);
                 for (const key of ['MEAN_MOTION', 'ECCENTRICITY', 'INCLINATION', 'RA_OF_ASC_NODE', 'ARG_OF_PERICENTER', 'MEAN_ANOMALY', 'BSTAR', 'MEAN_MOTION_DOT', 'MEAN_MOTION_DDOT', 'NORAD_CAT_ID']) if (omm[key] != null) omm[key] = +omm[key];
-                const satrec = sat.json2satrec(omm);
+                const satrec = checkRecord(sat.json2satrec(omm));
                 if (satrec.error) throw new Error('SGP4 initialisation error ' + satrec.error);
                 sets.push({ name: r.OBJECT_NAME || 'NORAD ' + r.NORAD_CAT_ID, omm, satrec, warnings: [] });
             } catch (err) { errors.push(`Record ${k + 1}: ${err.message}`); }
@@ -191,12 +198,12 @@
      */
     function satrecFromSource(src) {
         if (src.kind === 'tle') {
-            const s = sat.twoline2satrec(src.line1, src.line2);
+            const s = checkRecord(sat.twoline2satrec(src.line1, src.line2));
             if (s.error) throw new Error('SGP4 could not initialise this TLE (error ' + s.error + ').');
             return s;
         }
         if (src.kind === 'omm') {
-            const s = sat.json2satrec(src.omm);
+            const s = checkRecord(sat.json2satrec(src.omm));
             if (s.error) throw new Error('SGP4 could not initialise this OMM (error ' + s.error + ').');
             return s;
         }
@@ -220,7 +227,12 @@
         { id: 'rbsp', name: 'Van Allen Probes (620 × 30,400 km, 10°)', perigee: 618, apogee: 30410, inc: 10.2, raan: 0, argp: 0, ma: 0, group: 'HEO' }
     ];
 
+    function supportsStarTracker({ perigee, apogee }) {
+        return Number.isFinite(perigee) && Number.isFinite(apogee) && perigee >= 120 && apogee <= 2010;
+    }
+
     const api = {
+        supportsStarTracker,
         MU, RE, DEG, clamp, wrap360, tleChecksum, parseTLE, parseOMM, parseElements, satrecFromElements, satrecFromSource,
         elementsOf, epochDate, toTLE, stateAt, gmst, geodetic, PRESETS, satellite: sat
     };

@@ -45,3 +45,7 @@
     .hud.tr { top: auto; bottom: 2rem; right: .7rem; }
     .hud.br { display: none; }
 }
+
+.catalog-browser { border-bottom: 1px solid var(--line); }
+.catalog-browser summary { padding: .7rem .8rem; color: var(--white); cursor: pointer; }
+#catalog-range, #catalog-total { color: var(--text-2); font: .76rem var(--mono); }

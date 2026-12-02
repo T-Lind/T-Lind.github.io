@@ -328,3 +328,13 @@ progress::-moz-progress-bar { background: #d8d8dd; }
     .statusbar { padding: .45rem 1rem; }
 }
 @media (prefers-reduced-motion: reduce) { .statusbar .dot.busy { animation: none; } }
+
+.orbit-links { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .7rem; }
+#controls, .tool-main { scroll-margin-top: calc(var(--site-nav-height, 4rem) + .5rem); }
+.splot-inspector { margin-top: .35rem; font: .75rem/1.45 var(--mono); color: #bbc5d1; }
+.splot .splot-inspector > summary { padding: .3rem 0; border: 0; cursor: pointer; }
+.splot-inspector > div { display: grid; gap: .4rem; padding: .55rem; background: var(--panel-2); }
+.splot-inspector output { overflow-wrap: anywhere; }
+.splot-tip { max-width: 100%; overflow-wrap: anywhere; }
+.back-to-results { margin: .6rem 1rem; }
+table.data td button.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

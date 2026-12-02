@@ -30,8 +30,8 @@ function orbit(source) {
     const key = JSON.stringify(source);
     if (key !== sourceKey) {
         const next = O.satrecFromSource(source);
-        const { perigee, apogee } = O.elementsOf(next);
-        if (!Number.isFinite(perigee) || !Number.isFinite(apogee) || perigee < 120 || apogee > 2010) {
+        const elements = O.elementsOf(next);
+        if (!O.supportsStarTracker(elements)) {
             throw new Error('Use a low Earth orbit with perigee at least 120 km and apogee near or below 2,000 km.');
         }
         sourceKey = key;

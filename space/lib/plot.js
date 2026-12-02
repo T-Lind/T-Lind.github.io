@@ -26,7 +26,7 @@
     class Axis {
         constructor(opt) { Object.assign(this, { type: 'lin', label: '', min: null, max: null, format: null }, opt); }
         setRange(lo, hi) {
-            if (this.type === 'log') { lo = Math.max(lo, 1e-300); hi = Math.max(hi, lo * 10); this.lo = Math.log10(lo); this.hi = Math.log10(hi); }
+            if (this.type === 'log') { lo = Math.max(lo, 1e-300); if (hi <= lo) hi = lo * 10; this.lo = Math.log10(lo); this.hi = Math.log10(hi); }
             else { if (hi === lo) { hi = lo + 1; lo -= 1; } this.lo = lo; this.hi = hi; }
         }
         t(v) { const x = this.type === 'log' ? Math.log10(v) : v; return (x - this.lo) / (this.hi - this.lo); }
@@ -42,13 +42,22 @@
                 if (major.length < 2 && span < 1.2) { // narrow log range: label 1-2-5
                     for (let d = Math.floor(this.lo); d <= Math.ceil(this.hi); d++) for (const m of [2, 5]) { const lv = d + Math.log10(m); if (lv > this.lo && lv < this.hi) major.push({ v: 10 ** lv, label: fmt(10 ** lv, 2) }); }
                 }
+                if (major.length < 2 && span < 1) {
+                    major.length = 0;
+                    for (const fraction of [0, 0.5, 1]) {
+                        const v = this.inv(fraction);
+                        major.push({ v, label: fmt(v, 5) });
+                    }
+                }
+                major.sort((a, b) => a.v - b.v);
             } else {
                 const step = niceStep(this.hi - this.lo, pixels / 70);
-                const dec = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+                const dec = Math.min(20, Math.max(0, -Math.floor(Math.log10(step) + 1e-9)));
                 for (let v = Math.ceil(this.lo / step) * step; v <= this.hi + step * 1e-9; v += step) {
                     const vv = Math.abs(v) < step * 1e-9 ? 0 : v;
                     const plain = Math.abs(vv) >= 1e6 || (vv !== 0 && Math.abs(vv) < 1e-3) ? fmt(vv, 3) : vv.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
                     major.push({ v: vv, label: this.tickFormat ? this.tickFormat(vv) : plain });
+                    if (v + step === v) break;
                 }
             }
             return { major, minor };
@@ -61,7 +70,7 @@
             this.el.classList.add('splot');
             this.canvas = document.createElement('canvas');
             this.canvas.setAttribute('role', 'img');
-            this.canvas.setAttribute('aria-label', opt.title || 'Chart');
+            this.canvas.setAttribute('aria-label', opt.title || [opt.y?.label, opt.x?.label].filter(Boolean).join(' by ') || 'Chart');
             this.legendEl = document.createElement('div'); this.legendEl.className = 'splot-legend';
             this.tip = document.createElement('div'); this.tip.className = 'splot-tip'; this.tip.hidden = true;
             this.el.append(this.canvas, this.tip, this.legendEl);
@@ -69,12 +78,28 @@
             this.x = new Axis(opt.x); this.y = new Axis(opt.y);
             this.series = []; this.marks = []; this.hidden = new Set(); this.view = null; this.note = '';
             this.ctx = this.canvas.getContext('2d');
+            this._makeInspector();
             this._bind();
             if (root.ResizeObserver) new ResizeObserver(() => this.draw()).observe(this.el);
         }
         setAxes(x, y) { if (x) Object.assign(this.x, x); if (y) Object.assign(this.y, y); this.view = null; }
-        set(series, marks = [], note = '') { this.series = series.filter(Boolean); this.marks = marks; this.note = note; this.view = null; this._legend(); this.draw(); }
-        _visible() { return this.series.filter(s => !this.hidden.has(s.name)); }
+        set(series, marks = [], note = '') { this.series = series.filter(Boolean); this.marks = marks; this.note = note; this.view = null; this.visibleSeries = null; this._legend(); this._syncInspector(); this.tip.hidden = true; this.draw(); }
+        _visible() {
+            if (this.visibleSeries) return this.visibleSeries;
+            const visible = this.series.filter(s => !this.hidden.has(s.name));
+            if (!this.hidden.size) return this.visibleSeries = visible;
+            const bases = new Map();
+            this.visibleSeries = visible.map(s => {
+                if (s.kind !== 'bar' || !s.data.some(p => p.length > 3)) return s;
+                const data = s.data.map(([x, height, end]) => {
+                    const base = bases.get(x) || 0;
+                    bases.set(x, base + height);
+                    return [x, height, end, base];
+                });
+                return { ...s, data };
+            });
+            return this.visibleSeries;
+        }
         _extent() {
             const ax = this.x, ay = this.y;
             let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -144,7 +169,20 @@
             ctx.restore();
             ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.strokeRect(b.l + .5, b.t + .5, b.w, b.h);
             if (this.note) { ctx.fillStyle = '#7d7d86'; ctx.textAlign = 'right'; ctx.fillText(this.note, b.l + b.w - 6, b.t + 10); }
-            if (this.view) { ctx.fillStyle = '#7d7d86'; ctx.textAlign = 'left'; ctx.fillText('zoomed · double-click to reset', b.l + 6, b.t + 10); }
+            this.resetZoom.hidden = !this.view;
+            if (!this._visible().some(s => s.data.length)) {
+                ctx.fillStyle = '#b6bdc9'; ctx.textAlign = 'center';
+                ctx.fillText(this.series.some(s => s.data.length) ? 'Select a series in the legend' : 'No samples in this selection', b.l + b.w / 2, b.t + b.h / 2);
+            }
+            if (this.inspector.open && this.inspected) {
+                const { series, point } = this.inspected;
+                const x = this.px(series.kind === 'bar' ? (point[0] + point[2]) / 2 : point[0]);
+                const y = this.py(series.kind === 'bar' ? point[1] + (point[3] || 0) : point[1]);
+                if (x >= b.l && x <= b.l + b.w && y >= b.t && y <= b.t + b.h) {
+                    ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+                }
+            }
             if (this._drag && this._drag.x1 != null) {
                 const d = this._drag; ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.strokeStyle = 'rgba(255,255,255,0.5)';
                 ctx.fillRect(Math.min(d.x0, d.x1), Math.min(d.y0, d.y1), Math.abs(d.x1 - d.x0), Math.abs(d.y1 - d.y0));
@@ -212,9 +250,56 @@
                 if (s.kind === 'band' || s.kind === 'bar') sw.classList.add('box');
                 b.append(sw, document.createTextNode(s.name));
                 b.title = 'Show or hide this series';
-                b.onclick = () => { this.hidden.has(s.name) ? this.hidden.delete(s.name) : this.hidden.add(s.name); b.setAttribute('aria-pressed', String(!this.hidden.has(s.name))); this.draw(); };
+                b.onclick = () => { this.hidden.has(s.name) ? this.hidden.delete(s.name) : this.hidden.add(s.name); b.setAttribute('aria-pressed', String(!this.hidden.has(s.name))); this.visibleSeries = null; this._syncInspector(); this.tip.hidden = true; this.draw(); };
                 this.legendEl.append(b);
             }
+        }
+        _makeInspector() {
+            const details = this.inspector = document.createElement('details');
+            details.className = 'splot-inspector';
+            const summary = document.createElement('summary');
+            summary.textContent = 'Inspect samples';
+            const body = document.createElement('div');
+            this.seriesPick = document.createElement('select');
+            this.seriesPick.setAttribute('aria-label', 'Data series');
+            this.samplePick = document.createElement('input');
+            this.samplePick.type = 'range'; this.samplePick.min = 0; this.samplePick.value = 0;
+            this.samplePick.setAttribute('aria-label', 'Sample within the selected series');
+            this.sampleValue = document.createElement('output');
+            body.append(this.seriesPick, this.samplePick, this.sampleValue);
+            details.append(summary, body);
+            details.ontoggle = () => { this._syncInspector(); this.draw(); };
+            this.seriesPick.onchange = () => { this.samplePick.value = 0; this._inspectSample(); this.draw(); };
+            this.samplePick.oninput = () => { this._inspectSample(); this.draw(); };
+            this.resetZoom = document.createElement('button');
+            this.resetZoom.type = 'button'; this.resetZoom.className = 'btn ghost small'; this.resetZoom.hidden = true;
+            this.resetZoom.textContent = 'Reset zoom';
+            this.resetZoom.onclick = () => { this.view = null; this.draw(); this.inspector.querySelector('summary').focus(); };
+            this.el.append(details, this.resetZoom);
+        }
+        _syncInspector() {
+            this.inspected = null;
+            this.inspectable = this._visible().filter(s => s.data.length);
+            this.inspector.hidden = !this.inspectable.length;
+            if (!this.inspector.open || this.inspector.hidden) return;
+            const previous = this.seriesPick.selectedOptions[0]?.text;
+            this.seriesPick.replaceChildren(...this.inspectable.map((s, i) => new Option(s.name, String(i))));
+            this.seriesPick.selectedIndex = Math.max(0, this.inspectable.findIndex(s => s.name === previous));
+            this._inspectSample();
+        }
+        _inspectSample() {
+            const series = this.inspectable[this.seriesPick.selectedIndex];
+            if (!series) return;
+            this.samplePick.max = series.data.length - 1;
+            const index = Number(this.samplePick.value), point = series.data[index];
+            const fx = this.x.format || (v => fmt(v, 5)), fy = this.y.format || (v => fmt(v, 5));
+            const x = series.kind === 'bar' ? fx(point[0]) + '–' + fx(point[2]) : fx(point[0]);
+            const y = series.kind === 'band' ? fy(point[1]) + '–' + fy(point[2]) : fy(point[1]);
+            const extra = series.label ? ' · ' + series.label(point) : '';
+            const value = (index + 1) + ' / ' + series.data.length + ' · ' + this.x.label + ' ' + x + ' · ' + this.y.label + ' ' + y + extra;
+            this.sampleValue.textContent = value;
+            this.samplePick.setAttribute('aria-valuetext', value);
+            this.inspected = { series, point };
         }
         _bind() {
             const c = this.canvas;
@@ -226,7 +311,7 @@
             });
             c.addEventListener('pointermove', e => {
                 const [x, y] = pos(e);
-                if (this._drag) { this._drag.x1 = x; this._drag.y1 = y; this.draw(); this.tip.hidden = true; return; }
+                if (this._drag) { this._drag.x1 = Math.max(this.box.l, Math.min(x, this.box.l + this.box.w)); this._drag.y1 = Math.max(this.box.t, Math.min(y, this.box.t + this.box.h)); this.draw(); this.tip.hidden = true; return; }
                 if (this.opt.readout && inside(x, y)) this._readout(x, y); else this.tip.hidden = true;
             });
             c.addEventListener('pointerup', () => {
@@ -240,6 +325,7 @@
                 }
                 this.draw();
             });
+            c.addEventListener('pointercancel', () => { this._drag = null; this.tip.hidden = true; this.draw(); });
             c.addEventListener('pointerleave', () => { this.tip.hidden = true; });
             c.addEventListener('dblclick', () => { this.view = null; this.draw(); });
         }
@@ -251,6 +337,10 @@
                 let best = null, bd = Infinity;
                 for (const p of s.data) {
                     if (!this._ok(p[0], p[1])) continue;
+                    if (s.kind === 'bar') {
+                        if (xv >= p[0] && xv < p[2]) { best = p; bd = 0; break; }
+                        continue;
+                    }
                     const d = s.kind === 'scatter' ? Math.hypot(this.px(p[0]) - px, this.py(p[1]) - py) : Math.abs(this.px(p[0]) - px);
                     if (d < bd) { bd = d; best = p; }
                 }
@@ -260,15 +350,16 @@
             const fx = this.x.format || (v => fmt(v, 4)), fy = this.y.format || (v => fmt(v, 3));
             this.tip.replaceChildren();
             const head = document.createElement('div'); head.className = 'splot-tip-x';
-            head.textContent = (this.x.short || this.x.label.split('(')[0].trim()) + ' = ' + fx(rows[0][1][0] ?? xv);
+            head.textContent = (this.x.short || this.x.label.split('(')[0].trim()) + ' = ' + fx(xv);
             this.tip.append(head);
             for (const [s, p] of rows.slice(0, 8)) {
                 const r = document.createElement('div'); const sw = document.createElement('i'); sw.style.background = s.color;
-                r.append(sw, document.createTextNode(`${s.name}: ${s.label ? s.label(p) : fy(p[1])}`)); this.tip.append(r);
+                r.append(sw, document.createTextNode(`${s.name}: ${s.label ? s.label(p) : fy(p[1]) + ' @ ' + fx(p[0])}`)); this.tip.append(r);
             }
             this.tip.hidden = false;
             const tw = this.tip.offsetWidth, left = px + 14 + tw > this.box.W ? px - tw - 14 : px + 14;
-            this.tip.style.left = left + 'px'; this.tip.style.top = Math.max(4, py - 10) + 'px';
+            this.tip.style.left = Math.max(0, Math.min(left, this.box.W - tw)) + 'px';
+            this.tip.style.top = Math.max(0, Math.min(py - 10, this.box.H - this.tip.offsetHeight)) + 'px';
         }
         /** CSV of the visible series (long format: series, x, y[, y2]). */
         toCSV() {

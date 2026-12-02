@@ -3,16 +3,17 @@
     'use strict';
     const O = window.SpaceOrbit, U = window.SpaceUI, P = window.SpacePlotUtil, h = U.h;
     const $ = id => document.getElementById(id);
+    const updateOrbitLinks = U.orbitDestinations($('orbit-links'), 'van-allen', 'btn small ghost');
     const COLORS = ['#e8e8ec', '#7fb8ff', '#ffb347', '#8fd694', '#ff7a7a', '#c59bff'];
     const MAX_CASES = 6;
     const DATA = '../space/data/';
     const fmt = (v, d = 3) => P.fmt(v, d);
 
     const state = {
-        cases: [], sel: null, results: {}, running: false, runId: 0, ready: false, dirty: false,
+        cases: [], sel: null, results: {}, running: false, runId: 0, ready: false, resultSettings: null,
         settings: { start: null, dur: 1, unit: 31557600, solar: 'max', field: '1970', geometry: 'sphere', refMm: 2.54, rdm: 2, ef: 'practical', eThr: 1, pThr: 10, samples: 60000, windowS: 86400 }
     };
-    let worker, energies, land, fieldMeta, fieldLoaded = { 1970: false, 2025: false }, nextKey = 1;
+    let worker, energies, land, fieldMeta, fieldLoads = new Map(), nextKey = 1;
     let editor;
 
     /* ---------------------------------------------------------- status */
@@ -33,7 +34,7 @@
             worker.onmessage = onWorker;
             worker.onerror = e => status('Worker error: ' + e.message, 'err');
             worker.postMessage({ type: 'init', ae8ap8, fieldMeta: meta, fields: { 1970: f1970 }, nist }, [f1970]);
-            fieldLoaded[1970] = true;
+            fieldLoads.set('1970', Promise.resolve());
         } catch (err) { status('Could not load model data: ' + err.message, 'err'); return; }
         const showTab = setupControls();
         restore(showTab);
@@ -48,7 +49,7 @@
         const c = { key: 'c' + nextKey++, color: freeColor(), source };
         state.cases.push(c);
         if (select) selectCase(c.key);
-        renderCases(); schedule();
+        renderCases(); if (state.ready) schedule();
         return c;
     }
     function caseElements(c) { try { return O.elementsOf(O.satrecFromSource(c.source)); } catch (err) { return null; } }
@@ -62,7 +63,7 @@
                 h('span', { class: 'acts' },
                     h('button', { type: 'button', title: 'Remove case', 'aria-label': `Remove ${c.source.name}`, text: '×', onclick: e => { e.stopPropagation(); removeCase(c.key); } })));
             li.addEventListener('click', () => selectCase(c.key));
-            li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectCase(c.key); } });
+            li.addEventListener('keydown', e => { if (e.target === li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectCase(c.key); } });
             ul.append(li);
         }
         $('case-count').textContent = `${state.cases.length} / ${MAX_CASES}`;
@@ -77,8 +78,9 @@
         state.sel = key;
         const c = state.cases.find(x => x.key === key);
         if (c) { editor.setSource(c.source); $('edit-name').textContent = c.source.name; }
-        updateDebrisLink();
+        updateDestinations();
         for (const li of $('cases').children) li.setAttribute('aria-current', String(li.dataset.key === key));
+        for (const row of $('summary').tBodies[0].rows) row.classList.toggle('sel', row.dataset.key === key);
         $('dose-case').value = key; $('map-case').value = key;
         if (Object.keys(state.results).length) { renderDose(); renderMap(); }
     }
@@ -95,7 +97,7 @@
             idPrefix: 'va', epoch: () => new Date(state.settings.start),
             onChange: src => {
                 const c = state.cases.find(x => x.key === state.sel); if (!c) return;
-                c.source = src; $('edit-name').textContent = src.name; renderCases(); updateDebrisLink(); schedule();
+                c.source = src; $('edit-name').textContent = src.name; renderCases(); updateDestinations(); schedule();
             },
             onMany: sets => {
                 for (const s of sets) if (state.cases.length < MAX_CASES) addCase(s.omm ? { kind: 'omm', name: s.name, omm: s.omm } : { kind: 'tle', name: s.name, line1: s.line1, line2: s.line2 }, false);
@@ -112,11 +114,12 @@
         for (const b of $('solar').querySelectorAll('button')) b.onclick = () => { for (const o of $('solar').children) o.setAttribute('aria-pressed', String(o === b)); readSettings(); };
         for (const id of ['start', 'dur', 'dur-unit', 'field', 'geometry', 'ref-mm', 'rdm', 'ef', 'e-thr', 'p-thr', 'samples', 'window']) $(id).addEventListener('change', readSettings);
         $('run').onclick = () => run();
+        $('shield-from').onchange = $('shield-to').onchange = renderShieldComparison;
         $('dose-case').onchange = renderDose; $('dose-unit').onchange = renderDose; $('dose-margin').onchange = renderDose;
         $('map-case').onchange = () => { $('map-h').value = Math.round(meanAlt($('map-case').value)); renderMap(true); };
         $('map-part').onchange = () => renderMap(true); $('map-h').onchange = () => renderMap(true);
         $('map-h-case').onclick = () => { $('map-h').value = Math.round(meanAlt($('map-case').value)); renderMap(true); };
-        const fillBelt = () => { const part = $('belt-part').value; bSel.replaceChildren(...energies[part].map(E => h('option', { value: E, text: E }))); bSel.value = part === 'e' ? '1' : '10'; };
+
         $('belt-part').onchange = () => { fillBelt(); renderBelt(true); }; bSel.onchange = () => renderBelt(true); $('belt-r').onchange = () => renderBelt(true);
         fillBelt();
         $('share').onclick = async () => { saveHash(); const ok = await U.copyText(location.href); status(ok ? 'Link copied. It reproduces these cases and settings.' : 'Copy the address bar to share this analysis.', 'ok'); };
@@ -127,6 +130,11 @@
         window.addEventListener('resize', U.debounce(() => drawTab(state.tab || 'spectra'), 150));
         return showTab;
     }
+    function fillBelt() {
+        const part = $('belt-part').value, select = $('belt-e');
+        select.replaceChildren(...energies[part].map(E => h('option', { value: E, text: E })));
+        select.value = part === 'e' ? '1' : '10';
+    }
     function readSettings() {
         const s = state.settings;
         const d = U.fromLocalInput($('start').value); if (d) s.start = d.toISOString();
@@ -136,7 +144,7 @@
         s.geometry = $('geometry').value; s.refMm = Math.max(0.01, +$('ref-mm').value || 2.54); s.rdm = Math.max(1, +$('rdm').value || 1);
         s.ef = $('ef').value; s.eThr = +$('e-thr').value; s.pThr = +$('p-thr').value; s.samples = +$('samples').value; s.windowS = +$('window').value;
         $('badge-field').textContent = 'IGRF ' + s.field; $('badge-solar').textContent = s.solar.toUpperCase();
-        updateDebrisLink();
+        updateDestinations();
         schedule();
     }
     function writeSettings() {
@@ -147,17 +155,30 @@
         $('e-thr').value = String(s.eThr); $('p-thr').value = String(s.pThr); $('samples').value = String(s.samples); $('window').value = String(s.windowS);
         $('badge-field').textContent = 'IGRF ' + s.field; $('badge-solar').textContent = s.solar.toUpperCase();
     }
-    const schedule = U.debounce(() => { saveHash(); if ($('auto').checked && state.ready) run(); else if (state.ready) status('Inputs changed. Press Run analysis to update.', ''); }, 450);
+    let runTimer;
+    function schedule() {
+        ++state.runId;
+        state.running = false;
+        $('run').disabled = false;
+        $('pending-results').hidden = !state.resultSettings;
+        progress(null);
+        clearTimeout(runTimer);
+        saveHash();
+        if ($('auto').checked) runTimer = setTimeout(run, 450);
+        else status('Inputs changed. Press Run analysis to update.', '');
+    }
 
     /* ---------------------------------------------------------- share link */
-    function updateDebrisLink() {
-        const source = state.cases.find(c => c.key === state.sel)?.source;
-        const link = $('open-debris');
-        link.hidden = !source;
-        if (source) link.href = U.orbitLink('../debris/', source, state.settings.start);
+    function updateDestinations() {
+        const selected = state.cases.find(c => c.key === state.sel);
+        updateOrbitLinks(selected?.source, state.settings.start, selected && caseElements(selected));
     }
     function saveHash() {
-        const doc = { v: 1, s: state.settings, c: state.cases.map(c => c.source) };
+        const doc = { v: 1, s: state.settings, c: state.cases.map(c => c.source), tab: state.tab || 'spectra',
+            selected: state.cases.findIndex(c => c.key === state.sel), doseCase: $('dose-case').selectedIndex,
+            doseUnit: $('dose-unit').value, margin: $('dose-margin').checked, from: $('shield-from').value, to: $('shield-to').value,
+            mapCase: $('map-case').selectedIndex, mapAltitude: $('map-h').valueAsNumber, mapParticle: $('map-part').value,
+            beltParticle: $('belt-part').value, beltEnergy: Number($('belt-e').value), beltRadius: $('belt-r').value };
         history.replaceState(null, '', '#a=' + U.encodeLink(doc));
     }
     function restore(showTab) {
@@ -165,38 +186,67 @@
         const doc = linked ? { s: { start: new Date(linked.time).toISOString() }, c: [linked.source] }
             : U.decodeLink(new URLSearchParams(location.hash.slice(1)).get('a'));
         if (doc && Array.isArray(doc.c) && doc.c.length) {
-            Object.assign(state.settings, doc.s || {});
-            if (!state.settings.start) state.settings.start = defaultStart().toISOString();
-            if (!['practical', 'csda', 'detour'].includes(state.settings.ef)) state.settings.ef = 'practical';
+            const saved = doc.s || {}, s = state.settings;
+            s.start = Number.isFinite(Date.parse(saved.start)) ? new Date(saved.start).toISOString() : defaultStart().toISOString();
+            const choices = { solar: ['min', 'max'], field: ['1970', '2025'], geometry: ['sphere', 'slab'],
+                ef: ['practical', 'csda', 'detour'], unit: [3600, 86400, 31557600], samples: [20000, 60000, 150000],
+                windowS: [21600, 86400, 259200, 604800], eThr: energies.e, pThr: energies.p };
+            for (const [key, values] of Object.entries(choices)) if (values.includes(saved[key])) s[key] = saved[key];
+            for (const [key, min, max] of [['dur', 0.001, 30 * 31557600 / s.unit], ['rdm', 1, 10], ['refMm', 0.01, 50]]) {
+                if (Number.isFinite(saved[key]) && saved[key] >= min && saved[key] <= max) s[key] = saved[key];
+            }
             writeSettings();
-            for (const src of doc.c.slice(0, MAX_CASES)) { try { O.satrecFromSource(src); addCase(src, false); } catch (err) { /* skip invalid */ } }
+            for (const src of doc.c.slice(0, MAX_CASES)) { try {
+                if (!src || typeof src.name !== 'string' || !['tle', 'omm', 'elements'].includes(src.kind)) continue;
+                const el = O.elementsOf(O.satrecFromSource(src));
+                if ([el.epoch.getTime(), el.perigee, el.apogee, el.inc, el.period].every(Number.isFinite) && el.period > 0) addCase(src, false);
+            } catch (err) { /* skip invalid */ } }
         }
         if (!state.cases.length) {
             state.settings.start = defaultStart().toISOString(); writeSettings();
             const ep = new Date(state.settings.start);
             for (const id of ['iss', 'gto', 'gps']) addCase(U.presetSource(id, ep), false);
         }
-        selectCase(state.cases[0].key);
+        const selected = state.cases[Number.isInteger(doc?.selected) ? doc.selected : 0] || state.cases[0];
+        selectCase(selected.key);
         renderCases();
-        $('map-h').value = Math.round(meanAlt(state.cases[0].key));
-        if (linked) showTab('belts');
+        $('map-h').value = Math.round(meanAlt(selected.key));
+        if (Number.isInteger(doc?.mapCase) && state.cases[doc.mapCase]) $('map-case').selectedIndex = doc.mapCase;
+        if (Number.isFinite(doc?.mapAltitude) && doc.mapAltitude >= 100 && doc.mapAltitude <= 60000) $('map-h').value = doc.mapAltitude;
+        if (['e', 'p'].includes(doc?.mapParticle)) $('map-part').value = doc.mapParticle;
+        if (['e', 'p'].includes(doc?.beltParticle)) { $('belt-part').value = doc.beltParticle; fillBelt(); }
+        if (energies[$('belt-part').value].includes(doc?.beltEnergy)) $('belt-e').value = doc.beltEnergy;
+        if (['3', '5', '8', '12'].includes(doc?.beltRadius)) $('belt-r').value = doc.beltRadius;
+        if (Number.isInteger(doc?.doseCase) && state.cases[doc.doseCase]) $('dose-case').selectedIndex = doc.doseCase;
+        if (['rad', 'krad', 'Gy'].includes(doc?.doseUnit)) $('dose-unit').value = doc.doseUnit;
+        $('dose-margin').checked = doc?.margin === true;
+        $('shield-from').dataset.initial = doc?.from || '2.54';
+        $('shield-to').dataset.initial = doc?.to || '5';
+        const validTab = [...$('tabs').children].some(b => b.dataset.tab === doc?.tab);
+        showTab(linked ? 'belts' : validTab ? doc.tab : 'spectra');
         state.ready = true;
         run();
     }
 
     /* ---------------------------------------------------------- run */
-    async function ensureField(year) {
-        if (fieldLoaded[year]) return;
-        status(`Loading IGRF ${year} field grid…`, 'busy');
-        const buf = await fetchBin(DATA + `field-${year}.bin`);
-        await new Promise(res => { const prev = worker.onmessage; worker.onmessage = e => { if (e.data.type === 'field-ready') { worker.onmessage = prev; res(); } else prev(e); }; worker.postMessage({ type: 'field', year: +year, fieldMeta, buffer: buf }, [buf]); });
-        fieldLoaded[year] = true;
+    function ensureField(year) {
+        if (!fieldLoads.has(year)) {
+            const loading = fetchBin(DATA + 'field-' + year + '.bin').then(buffer => {
+                // Worker messages are processed in order, so the grid arrives before its run.
+                worker.postMessage({ type: 'field', year: +year, fieldMeta, buffer }, [buffer]);
+            }).catch(err => { fieldLoads.delete(year); throw err; });
+            fieldLoads.set(year, loading);
+        }
+        return fieldLoads.get(year);
     }
     async function run() {
+        clearTimeout(runTimer);
         if (!worker || !state.cases.length) return;
-        try { await ensureField(state.settings.field); } catch (err) { status('Could not load the field grid: ' + err.message, 'err'); return; }
-        const s = state.settings;
-        const id = ++state.runId;
+        const id = ++state.runId, s = { ...state.settings };
+        try { await ensureField(s.field); }
+        catch (err) { if (id === state.runId) status('Could not load the field grid: ' + err.message, 'err'); return; }
+        if (id !== state.runId) return;
+        state.jobSettings = s;
         state.running = true; state.pending = new Set(state.cases.map(c => c.key)); state.partial = {};
         status(`Propagating ${state.cases.length} case${state.cases.length > 1 ? 's' : ''} through AE8/AP8…`, 'busy'); progress(0);
         $('run').disabled = true;
@@ -210,7 +260,7 @@
     function onWorker(e) {
         const m = e.data;
         if (m.type === 'ready') { status('Models loaded.', 'ok'); return; }
-        if (m.type === 'error') { status('Calculation error: ' + m.error, 'err'); $('run').disabled = false; progress(null); return; }
+        if (m.type === 'error') { if (m.id && ![state.runId, state.mapReq, state.beltReq].includes(m.id)) return; status('Calculation error: ' + m.error, 'err'); $('run').disabled = false; progress(null); return; }
         if (m.type === 'progress' && m.id === state.runId) {
             const done = state.cases.length - state.pending.size;
             progress((done + m.frac) / state.cases.length); return;
@@ -221,7 +271,9 @@
             return;
         }
         if (m.type === 'done' && m.id === state.runId) {
-            state.results = state.partial; state.running = false; $('run').disabled = false; progress(null);
+            state.results = state.partial; state.resultSettings = state.jobSettings;
+            $('pending-results').hidden = true;
+            state.running = false; $('run').disabled = false; progress(null);
             const secs = ((performance.now() - state.t0) / 1000).toFixed(1);
             const n = Object.values(state.results).reduce((a, r) => a + (r.N || 0), 0);
             status(`Computed ${state.cases.length} case${state.cases.length > 1 ? 's' : ''} · ${n.toLocaleString()} orbit samples · ${secs} s`, 'ok');
@@ -232,8 +284,10 @@
         if (m.type === 'map' && m.id === state.mapReq) { state.mapGrid = m; drawMap(); return; }
         if (m.type === 'belt' && m.id === state.beltReq) { state.beltImg = m; drawBelt(); return; }
     }
-    function durText() { const s = state.settings; const units = { 3600: 'h', 86400: 'd', 31557600: 'yr' }; return `${+s.dur.toFixed(3)} ${units[s.unit] || 's'}`; }
-    const ok = () => state.cases.filter(c => state.results[c.key] && !state.results[c.key].error);
+    const resultSettings = () => state.resultSettings || state.settings;
+    function durText() { const s = resultSettings(); const units = { 3600: 'h', 86400: 'd', 31557600: 'yr' }; return `${+s.dur.toFixed(3)} ${units[s.unit] || 's'}`; }
+    const ok = () => state.cases.filter(c => state.results[c.key] && !state.results[c.key].error)
+        .map(c => ({ ...c, source: { ...c.source, name: state.results[c.key].name } }));
 
     /* ---------------------------------------------------------- rendering */
     const plots = {};
@@ -253,7 +307,7 @@
         return u === 'krad' ? rad / 1000 : u === 'Gy' ? rad / 100 : rad;
     }
     function renderSummary() {
-        const s = state.settings, thead = $('summary').tHead, tb = $('summary').tBodies[0];
+        const s = resultSettings(), thead = $('summary').tHead, tb = $('summary').tBodies[0];
         thead.replaceChildren(h('tr', {},
             h('th', {}, 'Case'), h('th', { class: 'l' }, 'Orbit', h('span', { class: 'units', text: 'perigee × apogee km · incl. · period' })), h('th', {}, 'Max L'),
             h('th', {}, `e⁻ > ${s.eThr} MeV`, h('span', { class: 'units', text: 'avg cm⁻² s⁻¹' })), h('th', {}, `p⁺ > ${s.pThr} MeV`, h('span', { class: 'units', text: 'avg cm⁻² s⁻¹' })),
@@ -264,11 +318,11 @@
         const warn = $('warnings'); warn.replaceChildren();
         for (const c of state.cases) {
             const r = state.results[c.key];
-            const name = h('td', { class: 'l strong' }, h('span', { class: 'sw', style: `background:${c.color}` }), c.source.name);
+            const name = h('td', { class: 'l strong' }, h('span', { class: 'sw', style: `background:${c.color}` }), r?.name || c.source.name);
             if (!r) { tb.append(h('tr', {}, name, h('td', { colspan: 10, class: 'l', text: 'Not computed yet' }))); continue; }
             if (r.error) { tb.append(h('tr', {}, name, h('td', { colspan: 10, class: 'l bad-text', text: r.error }))); continue; }
             const el = r.elements, eAvg = r.fluence.e / r.durationS, pAvg = r.fluence.p / r.durationS;
-            const tr = h('tr', { class: c.key === state.sel ? 'sel' : '' }, name,
+            const tr = h('tr', { 'data-key': c.key, class: c.key === state.sel ? 'sel' : '' }, name,
                 h('td', { class: 'l', text: `${Math.round(el.perigee).toLocaleString()} × ${Math.round(el.apogee).toLocaleString()} · ${el.inc.toFixed(1)}° · ${el.period.toFixed(1)} min` }),
                 h('td', { text: r.Lmax ? (r.Lmax >= 12.8 ? '> 12' : r.Lmax.toFixed(2)) : '—' }), h('td', { text: fmt(eAvg) }), h('td', { text: fmt(pAvg) }), h('td', { text: fmt(r.peak.p) }),
                 h('td', { text: `${r.passes.perDay.toFixed(1)} · ${r.passes.minutesPerDay.toFixed(0)}` }), h('td', { text: fmt(r.fluence.e) }), h('td', { text: fmt(r.fluence.p) }),
@@ -283,12 +337,12 @@
     function renderSpectra() {
         const se = plot('plot-se', { x: { type: 'log', label: 'Energy threshold E (MeV)', short: 'E', format: v => fmt(v, 3) + ' MeV' }, y: { type: 'log', label: 'Integral flux > E (cm⁻² s⁻¹)', floorDecades: 9 } });
         const sp = plot('plot-sp', { x: { type: 'log', label: 'Energy threshold E (MeV)', short: 'E', format: v => fmt(v, 3) + ' MeV' }, y: { type: 'log', label: 'Integral flux > E (cm⁻² s⁻¹)', floorDecades: 9 } });
-        se.set(ok().map(c => ({ name: c.source.name, color: c.color, data: state.results[c.key].spectra.e.E.map((E, i) => [E, state.results[c.key].spectra.e.J[i]]), points: true })), [{ x: state.settings.eThr, label: 'threshold' }]);
-        sp.set(ok().map(c => ({ name: c.source.name, color: c.color, data: state.results[c.key].spectra.p.E.map((E, i) => [E, state.results[c.key].spectra.p.J[i]]), points: true })), [{ x: state.settings.pThr, label: 'threshold' }]);
+        se.set(ok().map(c => ({ name: c.source.name, color: c.color, data: state.results[c.key].spectra.e.E.map((E, i) => [E, state.results[c.key].spectra.e.J[i]]), points: true })), [{ x: resultSettings().eThr, label: 'threshold' }]);
+        sp.set(ok().map(c => ({ name: c.source.name, color: c.color, data: state.results[c.key].spectra.p.E.map((E, i) => [E, state.results[c.key].spectra.p.J[i]]), points: true })), [{ x: resultSettings().pThr, label: 'threshold' }]);
     }
 
     function renderFluence() {
-        const s = state.settings, days = s.dur * s.unit / 86400, inHours = days < 3;
+        const s = resultSettings(), days = s.dur * s.unit / 86400, inHours = days < 3;
         const xs = inHours ? 24 : 1, xl = inHours ? 'Mission elapsed time (hours)' : 'Mission elapsed time (days)';
         const mk = (id, part) => {
             const p = plot(id, { x: { type: 'lin', label: xl, short: 't' }, y: { type: 'log', label: 'Cumulative fluence (cm⁻²)', floorDecades: 8 } });
@@ -300,8 +354,13 @@
     }
 
     function renderDose() {
-        const cs = ok(); if (!cs.length) return;
-        const s = state.settings, margin = $('dose-margin').checked ? s.rdm : 1;
+        const cs = ok();
+        if (!cs.length) {
+            $('shield-compare').hidden = true; $('dose-table').replaceChildren();
+            if (plots['plot-dose']) plots['plot-dose'].set([]);
+            return;
+        }
+        const s = resultSettings(), margin = $('dose-margin').checked ? s.rdm : 1;
         const unit = $('dose-unit').value, ul = unit === 'krad' ? 'krad(Si)' : unit === 'Gy' ? 'Gy(Si)' : 'rad(Si)';
         const p = plot('plot-dose', { x: { type: 'log', label: 'Aluminium shield thickness (mm)', short: 't', format: v => fmt(v, 3) + ' mm' }, y: { type: 'log', label: 'Mission dose', floorDecades: 8 } });
         p.setAxes(null, { label: `Mission total ionizing dose (${ul})` });
@@ -315,14 +374,50 @@
         p.set(series, [{ x: s.refMm, label: `${s.refMm} mm reference` }]);
         $('dose-sub').textContent = `${s.geometry === 'sphere' ? 'solid sphere' : 'semi-infinite slab'} · ${durText()}${margin > 1 ? ` · ×${margin} margin` : ''}`;
         const t = r0.table, tbl = $('dose-table');
+        for (const id of ['shield-from', 'shield-to']) {
+            const select = $(id);
+            if (!select.length) {
+                select.replaceChildren(...t.mm.map(mm => h('option', { value: mm, text: mm + ' mm' })));
+                const initial = Number(select.dataset.initial);
+                select.value = t.mm.includes(initial) ? initial : id === 'shield-from' ? 2.54 : 5;
+            }
+        }
+        renderShieldComparison();
         tbl.replaceChildren(
             h('thead', {}, h('tr', {}, h('th', {}, `${sel.source.name}`), ...t.mm.map(mm => h('th', {}, `${mm} mm`, h('span', { class: 'units', text: `${(mm / 0.0254).toFixed(0)} mil · ${(mm * 0.2699).toFixed(2)} g/cm²` }))))),
             h('tbody', {}, ...[['Electrons', t.e], ['Protons', t.p], ['Bremsstrahlung', t.b], ['Total', t.total]].map(([lab, arr]) =>
                 h('tr', {}, h('td', { class: 'l' + (lab === 'Total' ? ' strong' : ''), text: `${lab} (${ul})` }), ...arr.map(v => h('td', { class: lab === 'Total' ? 'strong' : '', text: fmt(doseUnit(v) * margin) }))))));
     }
 
+    function renderShieldComparison() {
+        const c = ok().find(c => c.key === $('dose-case').value) || ok()[0];
+        if (!c) return;
+        const table = state.results[c.key].table, unit = $('dose-unit').value + '(Si)';
+        const factor = $('dose-margin').checked ? resultSettings().rdm : 1;
+        const components = [['e', 'Electrons'], ['p', 'Protons'], ['b', 'Bremsstrahlung']];
+        const indices = ['shield-from', 'shield-to'].map(id => table.mm.indexOf(Number($(id).value)));
+        if (indices.includes(-1)) return;
+        const [a, b] = indices.map(i => table.total[i]);
+        const pct = a > 0 ? 100 * (b - a) / a : null;
+        $('shield-change').textContent = c.source.name + ' · ' + fmt(doseUnit(a) * factor) + ' → ' + fmt(doseUnit(b) * factor) + ' ' + unit
+            + (pct === null ? '' : pct === 0 ? ' · equal dose' : ' · ' + fmt(Math.abs(pct)) + '% ' + (pct > 0 ? 'higher' : 'lower'));
+        $('shield-bars').replaceChildren(...indices.map(i => {
+            const total = table.total[i];
+            const bar = h('div', { class: 'shield-bar', 'aria-hidden': 'true' });
+            const labels = [];
+            for (const [key, name] of components) {
+                const fraction = total > 0 ? table[key][i] / total : 0;
+                bar.append(h('i', { class: 'dose-' + key, style: 'width:' + fraction * 100 + '%' }));
+                labels.push(name + ' ' + (100 * fraction).toFixed(1) + '%');
+            }
+            return h('div', {}, h('strong', { text: table.mm[i] + ' mm' }), bar,
+                h('small', { text: total > 0 ? labels.join(' · ') : 'Zero modeled dose' }));
+        }));
+        $('shield-compare').hidden = false;
+    }
+
     function renderHistory() {
-        const s = state.settings, cs = ok();
+        const s = resultSettings(), cs = ok();
         const p = plot('plot-hist', { x: { type: 'lin', label: 'Time from mission start (hours)', short: 't', format: v => v.toFixed(2) + ' h' }, y: { type: 'log', label: 'Integral flux (cm⁻² s⁻¹)', floorDecades: 7 } });
         const series = [];
         for (const c of cs) {
@@ -346,7 +441,7 @@
     function meanAlt(key) { const c = state.cases.find(x => x.key === key); const el = c && caseElements(c); return el ? Math.min(60000, Math.max(100, (el.perigee + el.apogee) / 2)) : 500; }
     function renderMap(force) {
         if (state.tab !== 'map') return;
-        const part = $('map-part').value, s = state.settings;
+        const part = $('map-part').value, s = resultSettings();
         const req = { key: `${part}_${s.solar}`, E: part === 'e' ? s.eThr : s.pThr, h: Math.min(60000, Math.max(100, +$('map-h').value || 500)), field: s.field };
         const sig = JSON.stringify(req);
         if (force || !state.mapGrid || state.mapSig !== sig) { state.mapSig = sig; state.mapReq = Math.random(); worker.postMessage({ type: 'map', id: state.mapReq, ...req }); }
@@ -398,7 +493,7 @@
             const off = h('canvas', { width: g.nx, height: g.ny }); off.getContext('2d').putImageData(img, 0, 0);
             ctx.imageSmoothingEnabled = true; ctx.drawImage(off, 0, 0, w, hh);
             const part = $('map-part').value;
-            scaleBar($('map-scale'), sc, `${part === 'e' ? 'e⁻' : 'p⁺'} > ${part === 'e' ? state.settings.eThr : state.settings.pThr} MeV cm⁻² s⁻¹`);
+            scaleBar($('map-scale'), sc, `${part === 'e' ? 'e⁻' : 'p⁺'} > ${part === 'e' ? resultSettings().eThr : resultSettings().pThr} MeV cm⁻² s⁻¹`);
         }
         ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 1; ctx.beginPath();
         for (let lon = -150; lon <= 150; lon += 30) { ctx.moveTo(X(lon) + .5, 0); ctx.lineTo(X(lon) + .5, hh); }
@@ -423,7 +518,7 @@
             ctx.beginPath(); ctx.arc(X(H.lon[i]), Y(H.lat[i]), 2.2, 0, 7); ctx.fill();
         }
         ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X(H.lon[0]), Y(H.lat[0]), 3.5, 0, 7); ctx.fill();
-        const s = state.settings;
+        const s = resultSettings();
         const add = (k, v) => kv.append(h('dt', { text: k }), h('dd', { text: v }));
         add('Track shown', `${(r.passes.windowS / 3600).toFixed(1)} h from ${U.utc(new Date(s.start))} (white dot = start)`);
         add('Belt passes (p⁺ > ' + s.pThr + ' MeV > 1 cm⁻² s⁻¹)', `${r.passes.count} in window · ${r.passes.perDay.toFixed(1)} per day · ${r.passes.minutesPerDay.toFixed(0)} min per day`);
@@ -448,7 +543,7 @@
     function renderBelt(force) {
         if (state.tab !== 'belts') return;
         const part = $('belt-part').value, rmax = +$('belt-r').value;
-        const req = { key: `${part}_${state.settings.solar}`, E: +$('belt-e').value, rmax, nx: 300, nz: 420, zfrac: 0.7 };
+        const req = { key: `${part}_${resultSettings().solar}`, E: +$('belt-e').value, rmax, nx: 300, nz: 420, zfrac: 0.7 };
         const sig = JSON.stringify(req);
         if (force || !state.beltImg || state.beltSig !== sig) { state.beltSig = sig; state.beltReq = Math.random(); state.beltMeta = req; worker.postMessage({ type: 'belt', id: state.beltReq, ...req }); }
         drawBelt();
@@ -531,7 +626,7 @@
     /* ---------------------------------------------------------- export */
     const q = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v;
     function summaryCSV() {
-        const s = state.settings;
+        const s = resultSettings();
         const lines = [`# Van Allen belt radiation summary; AE8/AP8 ${s.solar.toUpperCase()}; IGRF ${s.field}; start ${s.start}; duration ${durText()}; ${s.geometry}; RDM ${s.rdm}`,
             ['case', 'perigee_km', 'apogee_km', 'inclination_deg', 'period_min', 'max_L', `e_gt_${s.eThr}MeV_avg_cm2s`, `p_gt_${s.pThr}MeV_avg_cm2s`, `p_gt_${s.pThr}MeV_peak_cm2s`, 'belt_passes_per_day', 'belt_minutes_per_day', `e_fluence_cm2`, `p_fluence_cm2`, `tid_${s.refMm}mm_krad_si`, 'tid_with_rdm_krad_si', 'source'].join(',')];
         for (const c of ok()) {
@@ -546,13 +641,13 @@
             lines.push('case,particle,E_MeV,integral_flux_cm2s');
             for (const c of cs) for (const part of ['e', 'p']) { const sp = state.results[c.key].spectra[part]; sp.E.forEach((E, i) => lines.push([q(c.source.name), part, E, sp.J[i]].join(','))); }
         } else if (kind === 'fluence') {
-            lines.push(`case,t_days,e_gt_${state.settings.eThr}MeV_cm2,p_gt_${state.settings.pThr}MeV_cm2`);
+            lines.push(`case,t_days,e_gt_${resultSettings().eThr}MeV_cm2,p_gt_${resultSettings().pThr}MeV_cm2`);
             for (const c of cs) { const r = state.results[c.key].cum; r.t.forEach((t, i) => lines.push([q(c.source.name), t, r.e[i], r.p[i]].join(','))); }
         } else if (kind === 'dose') {
             lines.push('case,al_mm,electron_rad_si,proton_rad_si,brems_rad_si,total_rad_si');
             for (const c of cs) { const d = state.results[c.key].dose; d.mm.forEach((mm, i) => lines.push([q(c.source.name), mm, d.e[i], d.p[i], d.b[i], d.total[i]].join(','))); }
         } else if (kind === 'history') {
-            lines.push(`case,t_s,lat_deg,lon_deg,alt_km,L,B_over_B0,e_gt_${state.settings.eThr}MeV_cm2s,p_gt_${state.settings.pThr}MeV_cm2s`);
+            lines.push(`case,t_s,lat_deg,lon_deg,alt_km,L,B_over_B0,e_gt_${resultSettings().eThr}MeV_cm2s,p_gt_${resultSettings().pThr}MeV_cm2s`);
             for (const c of cs) { const H = state.results[c.key].hist; for (let i = 0; i < H.t.length; i++) lines.push([q(c.source.name), H.t[i], H.lat[i].toFixed(3), H.lon[i].toFixed(3), H.h[i].toFixed(1), H.L[i].toFixed(4), H.bb0[i].toFixed(4), H.fe[i], H.fp[i]].join(',')); }
         }
         P.download(`van-allen-${kind}.csv`, lines.join('\n'));

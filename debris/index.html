@@ -17,8 +17,9 @@
         <div class="crumb"><a href="../space/">Space environment tools</a> / Orbital debris</div>
         <h1>Space Debris Visualizer</h1>
         <p>Explore the public catalog of tracked objects in orbit. Filter by type, orbit and fragmentation event, study the population by altitude, and check your own orbit's debris exposure and close approaches.</p>
-        <a class="btn small ghost orbit-handoff" id="open-radiation" hidden>Open in Radiation &rarr;</a>
+        <nav id="orbit-links" class="orbit-links" aria-label="Open this orbit in another tool" hidden></nav>
     </div>
+    <a class="btn ghost jump-controls" href="#controls">Catalog filters and orbit settings</a>
     <div class="badges" aria-label="Data in use">
         <span class="badge">Catalog <b id="badge-count">—</b></span>
         <span class="badge">Propagator <b>SGP4</b></span>
@@ -26,8 +27,9 @@
 </header>
 
 <div class="tool-body">
-    <aside class="tool-panel" aria-label="Catalog filters and your orbit">
+    <aside class="tool-panel" id="controls" tabindex="-1" aria-label="Catalog filters and your orbit">
         <div class="tool-panel-inner">
+            <a class="btn ghost jump-controls back-to-results" href="#main">Back to results ↑</a>
             <section class="sect" aria-labelledby="h-filter">
                 <h2 id="h-filter">Filter catalog <span class="n" id="shown">—</span></h2>
                 <div class="stack">
@@ -90,7 +92,7 @@
         </div>
     </aside>
 
-    <main class="tool-main" id="main">
+    <main class="tool-main" id="main" tabindex="-1">
         <section class="card globe-card" aria-label="Globe">
             <div class="globe-controls">
                 <div class="clock-controls">
@@ -142,6 +144,17 @@
             </div>
 
             <div role="tabpanel" id="p-object" aria-label="Selected object">
+                <details class="catalog-browser" id="catalog-browser">
+                    <summary>Browse filtered objects <span id="catalog-total"></span></summary>
+                    <div class="table-wrap"><table class="data">
+                        <thead><tr><th>Object</th><th>NORAD ID</th><th>Type</th><th>Perigee (km)</th><th>Apogee (km)</th></tr></thead>
+                        <tbody id="catalog-rows"></tbody>
+                    </table></div>
+                    <div class="panel-tools"><span id="catalog-range" role="status"></span><div class="row">
+                        <button type="button" class="btn small ghost" id="catalog-prev">Previous</button>
+                        <button type="button" class="btn small ghost" id="catalog-next">Next</button>
+                    </div></div>
+                </details>
                 <div class="card-body" id="object-body"><p class="note">Click an object on the globe, or search for one by name or number.</p></div>
             </div>
 

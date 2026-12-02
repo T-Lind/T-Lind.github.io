@@ -26,3 +26,7 @@
     .sensor-screen { width: 100%; }
     .frame-stage { padding: .4rem; }
 }
+
+#match-ring { position: absolute; width: 20px; height: 20px; border: 2px solid #ffd08b; box-shadow: 0 0 0 1px #261a10; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+.pin-readout { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding: .5rem .8rem; border-bottom: 1px solid var(--line); color: #ffd08b; }
+.match-help { padding: 0 .8rem .5rem; }

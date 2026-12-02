@@ -6,3 +6,11 @@
 #dose-table th, #dose-table td { min-width: 5.5rem; }
 #warnings .callout + .callout { margin-top: .4rem; }
 #p-method .prose table { margin: .4rem 0 1rem; }
+
+.shield-compare { margin: 0 .8rem .8rem; padding: .8rem; background: var(--panel-2); border: 1px solid var(--line); }
+.shield-compare h3 { font-size: .9rem; margin-bottom: .55rem; }
+.shield-compare output { display: block; margin: .7rem 0; color: var(--white); }
+.shield-bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: .8rem; font: .78rem/1.6 var(--mono); }
+.shield-bars small { color: #bbc2cd; }
+.shield-bar { display: flex; height: .55rem; margin: .25rem 0; background: var(--field); }
+.dose-e { background: #7fb8ff; } .dose-p { background: #ffb347; } .dose-b { background: #9a9aa3; }

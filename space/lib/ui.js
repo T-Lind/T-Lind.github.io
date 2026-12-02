@@ -75,6 +75,31 @@
         return null;
     }
 
+    // Keep real links so opening a new tab and copying its address work with native browser controls.
+    function orbitDestinations(container, currentTool, linkClass) {
+        const destinations = [
+            ['debris', 'Debris exposure'], ['van-allen', 'Trapped radiation'],
+            ['star-tracker', 'Star tracker'], ['rf-link', 'Radio passes']
+        ];
+        const links = destinations.filter(([slug]) => slug !== currentTool).map(([slug, label]) => ({
+            slug, anchor: h('a', { class: linkClass, text: label + ' →' })
+        }));
+        container.replaceChildren(...links.map(link => link.anchor));
+        let previousSource, previousTime, encoded;
+        return (source, time, elements) => {
+            if (source === previousSource && time === previousTime) return;
+            if (source && source !== previousSource) encoded = encodeLink(source);
+            previousSource = source; previousTime = time;
+            container.hidden = !elements;
+            if (!elements) return;
+            const hash = new URLSearchParams({ orbit: encoded, time: new Date(time).toISOString() });
+            for (const { slug, anchor } of links) {
+                anchor.hidden = slug === 'star-tracker' && !O.supportsStarTracker(elements);
+                anchor.href = '../' + slug + '/#' + hash;
+            }
+        };
+    }
+
     const FIELDS = [
         ['perigee', 'Perigee altitude', 'km', 120, 400000, 1],
         ['apogee', 'Apogee altitude', 'km', 120, 400000, 1],
@@ -95,7 +120,7 @@
             this.tabs = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Orbit entry method' });
             this.panes = {};
             for (const [mode, label] of [['preset', 'Preset'], ['elements', 'Elements'], ['tle', 'TLE / OMM']]) {
-                const b = h('button', { type: 'button', role: 'tab', 'data-mode': mode, id: id + 'tab-' + mode, 'aria-controls': id + mode + '-pane', text: label, onclick: () => this.setMode(mode) });
+                const b = h('button', { type: 'button', role: 'tab', 'data-tab': mode, id: id + 'tab-' + mode, 'aria-controls': id + mode + '-pane', text: label });
                 this.tabs.append(b);
             }
             // preset
@@ -121,8 +146,10 @@
             }
             this.bstarIn = h('input', { type: 'number', id: id + 'bstar', step: 'any', value: 0 });
             grid.append(h('label', { class: 'fld', for: id + 'bstar', title: 'SGP4 drag term in 1/Earth radii. 0 disables drag decay.' }, h('span', {}, 'B* drag', h('em', { text: '1/ER' })), this.bstarIn));
-            const onEdit = debounce(() => this._fromElements(), 250);
-            grid.addEventListener('input', onEdit);
+            const onEdit = debounce(source => {
+                if (this.mode === 'elements' && source === this.source) this._fromElements();
+            }, 250);
+            grid.addEventListener('input', () => onEdit(this.source));
             this.panes.elements = h('div', { class: 'oe-pane', id: id + 'elements-pane', role: 'tabpanel' }, grid);
             // tle
             this.text = h('textarea', { id: id + 'tle', rows: 4, spellcheck: 'false', autocomplete: 'off', placeholder: 'ISS (ZARYA)\n1 25544U 98067A   26322.51239583  .00016717  00000-0  30571-3 0  9993\n2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.50094086 12345' });
@@ -131,7 +158,19 @@
             this.pick.addEventListener('change', () => this._useSet(+this.pick.value));
             const parseBtn = h('button', { type: 'button', class: 'btn', text: 'Use elements', onclick: () => this._fromText() });
             const fileIn = h('input', { type: 'file', accept: '.txt,.tle,.json,.3le,text/plain,application/json', hidden: true });
-            fileIn.addEventListener('change', async () => { const f = fileIn.files[0]; if (f) { this.text.value = await f.text(); this._fromText(); } fileIn.value = ''; });
+            fileIn.addEventListener('change', async () => {
+                const file = fileIn.files[0], source = this.source;
+                if (!file) return;
+                try {
+                    const text = await file.text();
+                    if (this.source === source && this.mode === 'tle') {
+                        this.text.value = text; this._fromText();
+                    }
+                } catch (err) {
+                    this.tleMsg.textContent = 'Could not read ' + file.name + '. ' + err.message;
+                    this.tleMsg.classList.add('bad');
+                } finally { fileIn.value = ''; }
+            });
             const fileBtn = h('button', { type: 'button', class: 'btn ghost', text: 'Open file…', onclick: () => fileIn.click() });
             this.manyBtn = h('button', { type: 'button', class: 'btn ghost', text: 'Add the other sets as cases', hidden: true, onclick: () => { if (this.opts.onMany) this.opts.onMany(this.sets.filter((_, i) => i !== +this.pick.value)); this.manyBtn.hidden = true; } });
             this.panes.tle = h('div', { class: 'oe-pane', id: id + 'tle-pane', role: 'tabpanel' },
@@ -140,12 +179,9 @@
             this.derived = h('div', { class: 'oe-derived', 'aria-live': 'polite' });
             this.copyBtn = h('button', { type: 'button', class: 'btn ghost small', text: 'Copy as TLE', onclick: () => this._copy() });
             el.append(this.tabs, this.panes.preset, this.panes.elements, this.panes.tle, h('div', { class: 'oe-foot' }, this.derived, this.copyBtn));
+            for (const [mode, pane] of Object.entries(this.panes)) pane.setAttribute('aria-labelledby', id + 'tab-' + mode);
+            this.setMode = tabs(this.tabs, mode => { this.mode = mode; });
             this.setMode('preset');
-        }
-        setMode(mode) {
-            this.mode = mode;
-            for (const b of this.tabs.children) b.setAttribute('aria-selected', String(b.dataset.mode === mode));
-            for (const [k, p] of Object.entries(this.panes)) p.hidden = k !== mode;
         }
         _emit(src) {
             this.source = src;
@@ -193,6 +229,7 @@
         }
         _useSet(i) {
             const s = this.sets[i];
+            this._fillElements({ ...O.elementsOf(s.satrec), name: s.name });
             this._emit(s.omm ? { kind: 'omm', name: s.name, omm: s.omm } : { kind: 'tle', name: s.name, line1: s.line1, line2: s.line2 });
         }
         /** Load an existing source into the editor without emitting a change. */
@@ -238,11 +275,20 @@
         strip.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) show(b.dataset.tab); });
         strip.addEventListener('keydown', e => {
             const i = buttons.indexOf(document.activeElement); if (i < 0) return;
-            const j = e.key === 'ArrowRight' ? (i + 1) % buttons.length : e.key === 'ArrowLeft' ? (i - 1 + buttons.length) % buttons.length : -1;
+            const j = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : e.key === 'ArrowRight' ? (i + 1) % buttons.length : e.key === 'ArrowLeft' ? (i - 1 + buttons.length) % buttons.length : -1;
             if (j >= 0) { e.preventDefault(); buttons[j].focus(); show(buttons[j].dataset.tab); }
         });
         return show;
     }
 
-    root.SpaceUI = { h, debounce, utc, toLocalInput, fromLocalInput, num, km, regime, summary, copyText, presetSource, encodeLink, decodeLink, orbitLink, readOrbitLink, OrbitEditor, tabs };
+    if (typeof document !== 'undefined') {
+        // Local jumps should leave the orbit or multi-case analysis in the address bar.
+        for (const jump of document.querySelectorAll('.jump-controls')) jump.addEventListener('click', event => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            const target = document.getElementById(jump.hash.slice(1));
+            if (target) { event.preventDefault(); target.focus({ preventScroll: true }); target.scrollIntoView(); }
+        });
+    }
+
+    root.SpaceUI = { h, debounce, utc, toLocalInput, fromLocalInput, num, km, regime, summary, copyText, presetSource, encodeLink, decodeLink, orbitLink, readOrbitLink, orbitDestinations, OrbitEditor, tabs };
 })(typeof self !== 'undefined' ? self : globalThis);

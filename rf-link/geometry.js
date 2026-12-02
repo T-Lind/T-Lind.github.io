@@ -104,9 +104,13 @@
     function profile(satrec, station, a, b, step) {
         const out = [];
         const t0 = a.getTime(), span = b.getTime() - t0;
-        for (let s = 0; s <= span / 1000 + 1e-9; s += step) {
-            const l = look(satrec, station, new Date(t0 + s * 1000));
-            if (l) out.push({ t: s, ...l });
+        const seconds = span / 1000;
+        const intervals = Math.max(1, Math.ceil(seconds / step));
+        for (let i = 0; i <= intervals; i++) {
+            const t = seconds * i / intervals;
+            const l = look(satrec, station, new Date(t0 + t * 1000));
+            if (l) out.push({ t, ...l });
+            if (seconds === 0) break;
         }
         return out;
     }

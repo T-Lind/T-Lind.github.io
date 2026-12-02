@@ -3,6 +3,7 @@
     'use strict';
     const O = window.SpaceOrbit, U = window.SpaceUI, P = window.SpacePlotUtil, D = window.DebrisEnv, h = U.h;
     const $ = id => document.getElementById(id);
+    const updateOrbitLinks = U.orbitDestinations($('orbit-links'), 'debris', 'btn small ghost');
     const fmt = (v, d = 3) => P.fmt(v, d);
     const MU = O.MU, RE = O.RE;
     const KINDS = ['Payload', 'Rocket body', 'Debris', 'Unknown'];
@@ -156,18 +157,36 @@
         if (st.year[k] && (st.year[k] < f.ymin || st.year[k] > f.ymax)) return false;
         return true;
     }
+    const pageSize = 12;
+    let filteredObjects = [], pageStart = 0;
+    function showCatalogPage() {
+        if (!$('catalog-browser').open) return;
+        const end = Math.min(pageStart + pageSize, filteredObjects.length);
+        $('catalog-prev').disabled = pageStart === 0;
+        $('catalog-next').disabled = end === filteredObjects.length;
+        $('catalog-range').textContent = end ? (pageStart + 1).toLocaleString() + '–' + end.toLocaleString() + ' of ' + filteredObjects.length.toLocaleString() : 'No objects match the current filters.';
+        $('catalog-rows').replaceChildren(...filteredObjects.slice(pageStart, end).map(k => {
+            const row = st.cat.rows[k], name = row[st.F.name];
+            return h('tr', { 'data-index': k, class: k === st.sel ? 'sel' : '' },
+                h('td', {}, h('button', { class: 'link', type: 'button', text: name, onclick: () => { select(k); focusOn(k); } })),
+                ...[row[st.F.id], KINDS[st.kind[k]], Math.round(st.per[k]).toLocaleString(), Math.round(st.apo[k]).toLocaleString()].map(text => h('td', { text })));
+        }));
+    }
     function applyFilters() {
         if (!st.cat) return;
         const f = readFilters(); st.filter = f;
-        const counts = [0, 0, 0, 0]; let shown = 0;
+        const counts = [0, 0, 0, 0]; filteredObjects = []; pageStart = 0;
         for (let k = 0; k < st.n; k++) {
             const ok = matches(k, f); st.mask[k] = ok ? 1 : 0;
             const c = KRGB[st.kind[k]], o = 4 * k;
             st.colors[o] = c[0]; st.colors[o + 1] = c[1]; st.colors[o + 2] = c[2];
             st.colors[o + 3] = ok ? 0.95 : (f.dim ? 0.12 : 0);
-            if (ok) { counts[st.kind[k]]++; shown++; }
+            if (ok) { counts[st.kind[k]]++; filteredObjects.push(k); }
         }
         if (st.sel >= 0) { const o = 4 * st.sel; st.colors[o] = st.colors[o + 1] = st.colors[o + 2] = 1; st.colors[o + 3] = 1; }
+        const shown = filteredObjects.length;
+        $('catalog-total').textContent = '(' + shown.toLocaleString() + ')';
+        showCatalogPage();
         $('shown').textContent = `${shown.toLocaleString()} of ${st.n.toLocaleString()}`;
         const lg = $('legend'); lg.replaceChildren(...KINDS.map((name, i) => h('div', { class: 'k' }, h('i', { style: `background:${KCOL[i]}` }), name, h('span', { class: 'c', text: counts[i].toLocaleString() }))));
         if (globe) globe.setColors(st.colors);
@@ -182,6 +201,9 @@
     function setupControls() {
         for (const id of ['search', 'pmin', 'amax', 'imin', 'imax', 'ymin', 'ymax']) $(id).addEventListener('input', applyFiltersSoon);
         for (const id of ['family', 'regime', 'country', 'rcs', 'dim']) $(id).addEventListener('change', applyFilters);
+        $('catalog-browser').ontoggle = showCatalogPage;
+        $('catalog-prev').onclick = () => { pageStart -= pageSize; showCatalogPage(); };
+        $('catalog-next').onclick = () => { pageStart += pageSize; showCatalogPage(); };
         $('search').addEventListener('keydown', e => { if (e.key === 'Enter') { const k = st.mask.indexOf(1); if (k >= 0) { select(k); focusOn(k); } } });
         $('reset').onclick = () => {
             for (const id of ['search', 'pmin', 'amax', 'imin', 'imax', 'ymin', 'ymax']) $(id).value = '';
@@ -302,7 +324,7 @@
             el.textContent = days < 1 / 1440 ? 'Within a minute of the catalog epoch' : `${distance} ${offset > 0 ? 'after' : 'before'} catalog epoch${days > 7 ? ' · positions degrade' : ''}`;
             el.classList.toggle('warn', days > 7);
         }
-        updateRadiationLink();
+        updateDestinations();
     }
 
     /* ---------------------------------------------------------------- worker */
@@ -329,6 +351,7 @@
     /* ---------------------------------------------------------------- selection */
     function select(k) {
         const prev = st.sel; st.sel = k;
+        for (const row of $('catalog-rows').rows) row.classList.toggle('sel', Number(row.dataset.index) === k);
         if (prev >= 0) { const c = KRGB[st.kind[prev]], o = 4 * prev; st.colors[o] = c[0]; st.colors[o + 1] = c[1]; st.colors[o + 2] = c[2]; st.colors[o + 3] = st.mask[prev] ? 0.95 : (st.filter && st.filter.dim ? 0.12 : 0); }
         if (k >= 0) { const o = 4 * k; st.colors[o] = st.colors[o + 1] = st.colors[o + 2] = 1; st.colors[o + 3] = 1; }
         if (globe) globe.setColors(st.colors);
@@ -409,13 +432,11 @@
         try { st.mine = st.mineSource ? O.satrecFromSource(st.mineSource) : null; st.mineEl = st.mine ? O.elementsOf(st.mine) : null; }
         catch (err) { st.mine = null; st.mineEl = null; }
         st.mineTrack = st.mine ? mineTrack() : null; st.tracksDirty = true; st.dirty = true;
-        updateRadiationLink();
+        updateDestinations();
         renderAnalysis();
     }
-    function updateRadiationLink() {
-        const link = $('open-radiation');
-        link.hidden = !st.mine;
-        if (st.mine) link.href = U.orbitLink('../van-allen/', st.mineSource, st.simTime);
+    function updateDestinations() {
+        updateOrbitLinks(st.mineSource, st.simTime, st.mineEl);
     }
     function mineTrack() {
         const P = st.mineEl.period * 60e3, out = [];
@@ -481,8 +502,8 @@
     }
     function renderIncl() {
         const series = KINDS.map((name, i) => ({ name, color: KCOL[i], kind: 'scatter', size: 1.6, alpha: 0.7, data: [], label: q => `${st.cat.rows[q[2]][st.F.name]} · ${q[1].toFixed(2)}°` }));
-        for (let k = 0; k < st.n; k++) { if (!st.mask[k]) continue; series[st.kind[k]].data.push([Math.max(150, (st.per[k] + st.apo[k]) / 2), st.inc[k], k]); }
-        const p = plot('plot-incl', { x: { type: 'log', label: 'Mean altitude (km)', short: 'h', format: v => Math.round(v).toLocaleString() + ' km' }, y: { type: 'lin', label: 'Inclination (deg)', min: 0, max: 145 } });
+        for (let k = 0; k < st.n; k++) { if (!st.mask[k]) continue; series[st.kind[k]].data.push([(st.per[k] + st.apo[k]) / 2, st.inc[k], k]); }
+        const p = plot('plot-incl', { x: { type: 'log', label: 'Mean altitude (km)', short: 'h', format: v => Math.round(v).toLocaleString() + ' km' }, y: { type: 'lin', label: 'Inclination (deg)', min: 0, max: 180 } });
         const marks = [{ y: 98, label: 'sun-synchronous ≈ 97–99°', color: 'rgba(255,255,255,.25)' }, { x: 35786, label: 'GEO', color: 'rgba(255,255,255,.25)' }];
         if (st.mineEl && $('mine-on').checked) marks.push({ x: (st.mineEl.perigee + st.mineEl.apogee) / 2, label: 'your orbit', color: '#e6d2a8' });
         p.set(series.filter(s => s.data.length), marks);

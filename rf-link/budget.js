@@ -230,7 +230,23 @@
     /** Linewidth (Hz) of a Wiener phase-noise process with the given level at 1 kHz offset. */
     function linewidth(dbcAt1k) { return Math.PI * 1e6 * 10 ** (dbcAt1k / 10); }
 
-    const api = { REQUIRED_EBN0, NOISE_ENV, SC_ANTENNAS, compute, infoRate, required, rainLoss, gasLoss, cloudLoss, cloudK, scintSigma, atmosphere, rainHeight, rainCoefficients, manMadeK, galacticK, linewidth, spacecraftGain, groundGain, C };
+    // Integrate only the part of each time interval above the receiver threshold.
+    function contactEstimate(samples, bitsPerSecond) {
+        let positive = 0, peak = -Infinity;
+        for (let i = 0; i < samples.length; i++) {
+            const m = samples[i].margin;
+            if (!Number.isFinite(m)) continue;
+            peak = Math.max(peak, m);
+            const previous = samples[i - 1];
+            if (!previous || !Number.isFinite(previous.margin)) continue;
+            const dt = samples[i].t - previous.t;
+            if (m >= 0 && previous.margin >= 0) positive += dt;
+            else if (m * previous.margin < 0) positive += dt * Math.max(m, previous.margin) / Math.abs(m - previous.margin);
+        }
+        return { positive, peak, volume: positive * bitsPerSecond / 8 };
+    }
+
+    const api = { contactEstimate, REQUIRED_EBN0, NOISE_ENV, SC_ANTENNAS, compute, infoRate, required, rainLoss, gasLoss, cloudLoss, cloudK, scintSigma, atmosphere, rainHeight, rainCoefficients, manMadeK, galacticK, linewidth, spacecraftGain, groundGain, C };
     root.RFBudget = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

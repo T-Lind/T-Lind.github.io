@@ -21,8 +21,9 @@
 </header>
 
 <div class="tool-body">
-    <aside class="tool-panel" id="controls" aria-label="Link and receiver settings">
+    <aside class="tool-panel" id="controls" tabindex="-1" aria-label="Link and receiver settings">
         <div class="tool-panel-inner">
+            <a class="btn ghost jump-controls back-to-results" href="#main">Back to results ↑</a>
             <section class="sect" aria-labelledby="scenario-title">
                 <h2 id="scenario-title">Test scenario</h2>
                 <label class="fld"><span>Starting conditions</span>
@@ -43,6 +44,7 @@
             <section class="sect" aria-labelledby="orbit-title">
                 <h2 id="orbit-title">Spacecraft orbit</h2>
                 <div id="orbit-editor"></div>
+                <nav id="orbit-links" class="orbit-links" aria-label="Open this orbit in another tool" hidden></nav>
             </section>
 
             <section class="sect" aria-labelledby="station-title">
@@ -164,7 +166,7 @@
         </div>
     </aside>
 
-    <main class="tool-main" id="main">
+    <main class="tool-main" id="main" tabindex="-1">
         <section class="card frame-card" aria-labelledby="rx-display-title">
             <div class="frame-toolbar">
                 <div>
@@ -333,6 +335,7 @@
                     <div class="plot-cell"><h3>Doppler shift over the selected pass <span class="sub" id="plot-doppler-sub"></span></h3><div id="plot-doppler"></div></div>
                     <div class="plot-cell sky-cell"><h3>Sky track <span class="sub">azimuth and elevation from the station</span></h3><canvas id="sky" role="img" aria-label="Polar plot of the pass across the sky"></canvas></div>
                 </div>
+                <p class="note pass-guide">Select a pass number to inspect its sky track and move the transmission to closest approach. Positive-margin time counts the intervals above the receiver threshold. Data volume estimates the information that would fit in those intervals at the configured rate.</p>
                 <div class="table-wrap"><table class="data passes">
                     <thead><tr><th>#</th><th>Rise (UTC)</th><th>Max elevation</th><th>Duration</th><th>Positive margin</th><th>Peak margin <span class="units">dB</span></th><th>Data volume</th></tr></thead>
                     <tbody id="pass-rows"></tbody>

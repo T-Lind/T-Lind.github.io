@@ -184,3 +184,14 @@ test('weather: deterministic field, path-integrated rain, cloud and scintillatio
     assert(B.atmosphere(storm, { el: 60, az: 0 }, st, t).rain > 4);
     assert(B.atmosphere({ ...storm, wxTarget: null, storminess: 'calm' }, { el: 60, az: 0 }, st, t).rain < B.atmosphere(storm, { el: 60, az: 0 }, st, t).rain);
 });
+
+test('pass estimates integrate threshold crossings and stop at loss of signal', () => {
+    const samples = [[0, -3], [4, 1], [10, 2], [13, -1]].map(([t, margin]) => ({ t, margin }));
+    assert.deepEqual(B.contactEstimate(samples, 8000), { positive: 9, peak: 2, volume: 9000 });
+    assert.equal(B.contactEstimate([{ t: 0, margin: 4 }, { t: 1.25, margin: 4 }], 800).volume, 125);
+    const end = new Date(+epoch + 12500);
+    const profile = G.profile(sso, G.STATIONS[0], epoch, end, 5);
+    assert.equal(profile[0].t, 0);
+    assert.equal(profile.at(-1).t, 12.5);
+    assert(profile.slice(1).every((p, i) => p.t > profile[i].t && p.t - profile[i].t <= 5));
+});

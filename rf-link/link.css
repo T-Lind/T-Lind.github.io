@@ -99,3 +99,5 @@ table.passes tbody tr { cursor: pointer; }
 @media (max-width: 560px) {
     .rx-stage { grid-template-columns: 1fr; padding: .5rem; }
 }
+
+.pass-guide { padding: 0 .8rem .6rem; }

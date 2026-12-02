@@ -6,7 +6,7 @@
     <meta name="author" content="Tiernan Lindauer" />
     <meta name="dcterms.date" content="2026-11-18" />
     <meta name="description" content="Browser tools for near-Earth space. Explore orbital debris, estimate dose from the Van Allen belts, test an optical star tracker, and simulate a satellite radio downlink." />
-    <title>Tools | T-Lind</title>
+    <title>Space tools | T-Lind</title>
     <link rel="stylesheet" href="../reset.css" />
     <link rel="stylesheet" href="../index.css" />
     <link rel="stylesheet" href="../bh.css" />
@@ -17,21 +17,43 @@
     <aside id="sidebar-container" class="site-sidebar" aria-label="Site navigation"></aside>
     <main class="main-content">
         <header class="page-head">
-            <h1 class="page-head-title">Tools</h1>
+            <h1 class="page-head-title">Space tools</h1>
             <p class="page-head-subtitle">Explore tracked orbital debris, estimate radiation dose from the Van Allen belts, test optical attitude determination, and simulate a radio downlink to a ground station. All four tools run in your browser.</p>
             <div class="page-head-meta">
-                <span class="page-head-meta-item"><span class="page-head-meta-label">Version</span><span class="page-head-meta-value">v1.0</span></span>
-                <span class="page-head-meta-item"><span class="page-head-meta-label">Updated</span><span class="page-head-meta-value"><time datetime="2026-11-21">Nov 21, 2026</time></span></span>
+                <span class="page-head-meta-item"><span class="page-head-meta-label">Updated</span><span class="page-head-meta-value"><time datetime="2026-12-02">Dec 2, 2026</time></span></span>
                 <span class="page-head-meta-item"><span class="page-head-meta-label">Author</span><span class="page-head-meta-value">Tiernan Lindauer</span></span>
             </div>
         </header>
 
         <section class="worked-example" aria-labelledby="example-title">
-            <h2 id="example-title">Try a geostationary transfer orbit</h2>
-            <p>This orbit climbs from 250 km to 35,786 km. In the debris visualizer, compare where it spends time with the density of tracked objects. Then follow the same orbit through the Van Allen belts and see how aluminium shielding changes the estimated dose.</p>
-            <div class="example-links">
-                <a class="tool-open" href="../debris/#preset=gto&amp;time=2026-10-23T00:00:00Z">Try in Debris Visualizer &rarr;</a>
-                <a class="tool-open" href="../van-allen/#preset=gto&amp;time=2026-10-23T00:00:00Z">Try in Radiation &rarr;</a>
+            <h2 id="example-title">Follow an orbit</h2>
+            <p>Move through one revolution, then open a tool with the same orbit. Radio passes searches for ground-station contacts starting at your selected time.</p>
+            <div class="orbit-preview" id="orbit-preview" hidden>
+                <figure>
+                    <canvas id="orbit-plane" role="img" aria-label="Orbit viewed face-on, with Earth and the spacecraft drawn to position"></canvas>
+                    <figcaption><i></i> Spacecraft <span>·</span> Each dot marks 1/24 of a revolution.</figcaption>
+                </figure>
+                <div class="orbit-config">
+                    <label for="preview-preset">Reference orbit</label>
+                    <select id="preview-preset"></select>
+                    <dl class="orbit-readings">
+                        <div title="Height above the WGS-84 ellipsoid at the selected time"><dt>Altitude</dt><dd id="preview-alt"></dd></div>
+                        <div><dt>Inertial speed</dt><dd id="preview-speed"></dd></div>
+                        <div><dt>Period</dt><dd id="preview-period"></dd></div>
+                        <div><dt>Inclination</dt><dd id="preview-inc"></dd></div>
+                    </dl>
+                    <label for="preview-phase">Time since epoch <output id="preview-elapsed" for="preview-phase"></output></label>
+                    <input type="range" min="0" max="240" step="1" value="0" id="preview-phase" />
+                    <time id="preview-time"></time>
+                </div>
+            </div>
+            <p id="preview-note">A geostationary transfer orbit climbs from 250 km to 35,786 km. Compare its debris exposure with the dose accumulated during repeated belt crossings.</p>
+            <details class="orbit-explanation"><summary>How to read the orbit</summary>
+                <p>The view looks straight down on the orbital plane. Earth and the orbit use the same distance scale. Preset perigee and apogee are heights from the mean elements. The live altitude uses the SGP4 position above the WGS-84 ellipsoid, so it can differ from those nominal heights.</p>
+            </details>
+            <div class="example-links" id="preview-links">
+                <a class="tool-open" href="../debris/#preset=gto&amp;time=2026-10-23T00:00:00Z">Debris exposure &rarr;</a>
+                <a class="tool-open" href="../van-allen/#preset=gto&amp;time=2026-10-23T00:00:00Z">Trapped radiation &rarr;</a>
             </div>
         </section>
 
@@ -110,6 +132,10 @@
         <p>These are screening and education tools. They are not substitutes for AE9/AP9, SHIELDOSE-2, ORDEM 3.2, conjunction data messages or a full link analysis. Each tool's <em>Method</em> tab states its assumptions, validation and limits. Build scripts for every data table live in <a href="https://github.com/T-Lind/T-Lind.github.io/tree/main/scripts/space">scripts/space</a>.</p>
     </main>
 </div>
+<script src="lib/satellite.min.js"></script>
+<script src="lib/orbit.js"></script>
+<script src="lib/ui.js"></script>
+<script src="preview.js"></script>
 <script src="../bh-nav.js"></script>
 </body>
 </html>

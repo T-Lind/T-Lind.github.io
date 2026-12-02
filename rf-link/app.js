@@ -4,6 +4,7 @@
     const U = window.SpaceUI, O = window.SpaceOrbit, G = window.RFGeometry, B = window.RFBudget, D = window.RFDsp;
     const PU = window.SpacePlotUtil;
     const el = id => document.getElementById(id);
+    const updateOrbitLinks = U.orbitDestinations(el('orbit-links'), 'rf-link', 'btn small ghost');
     const text = (id, value) => { const e = el(id); if (e.textContent !== value) e.textContent = value; };
     const P = window.RFPayloads;
     const initialTime = Date.UTC(2026, 10, 21);
@@ -165,15 +166,12 @@
         if (!satrec || invalidInput()) { passStats = []; return; }
         passStats = passes.map(p => {
             const step = Math.max(5, p.duration / 80);
-            let positive = 0, peak = -Infinity, volume = 0;
-            for (let s = 0; s <= p.duration; s += step) {
-                const at = p.aos.getTime() + s * 1000, geo = G.look(satrec, st, new Date(at));
-                if (!geo || geo.el < 0) continue;
-                const b = B.compute(r, geo, st, at);
-                peak = Math.max(peak, b.margin);
-                if (b.margin >= 0) { positive += step; volume += b.rb * step / 8; }
+            const samples = G.profile(satrec, st, p.aos, p.los, step);
+            for (const geo of samples) {
+                const at = p.aos.getTime() + geo.t * 1000;
+                geo.margin = geo.el >= 0 ? B.compute(r, geo, st, at).margin : NaN;
             }
-            return { positive: Math.min(positive, p.duration), peak, volume };
+            return B.contactEstimate(samples, B.infoRate(r));
         });
     }
 
@@ -246,6 +244,7 @@
 
     /* ---------------- clock and pass strip ---------------- */
     function updateClock() {
+        updateOrbitLinks(source, time, editor.el_);
         const p = passes[passIndex];
         if (p) {
             const elapsed = Math.round((time - p.aos.getTime()) / 1000);
@@ -259,6 +258,13 @@
         if (document.activeElement !== el('when') || playing) el('when').value = U.toLocalInput(new Date(time));
         drawStrip();
         renderBudget();
+        if (p && !el('p-passes').hidden) {
+            for (const plot of [marginPlot, dopplerPlot]) {
+                const marker = plot.marks.find(m => m.label === 'now');
+                if (marker) marker.x = (time - p.aos.getTime()) / 60000;
+                plot.draw();
+            }
+        }
         drawSky();
         refreshRun();
         scheduleGlobe();
@@ -789,7 +795,11 @@
 
     function renderPassPlots() {
         const p = passes[passIndex];
-        if (!p || !profile.length) { marginPlot.set([]); dopplerPlot.set([]); return; }
+        if (!p || !profile.length) {
+            marginPlot.set([]); dopplerPlot.set([]);
+            text('plot-margin-sub', ''); text('plot-doppler-sub', '');
+            return;
+        }
         const now = (time - p.aos.getTime()) / 60000;
         marginPlot.set([{ name: 'Link margin', color: '#83e4b6', data: profile.map(s => [s.t / 60, s.margin]) }],
             [{ y: 0, label: '0 dB', color: 'rgba(240,138,138,.6)' }, { x: now, label: 'now', color: 'rgba(255,255,255,.5)' }]);
@@ -930,6 +940,7 @@
     const stripTime = e => { const box = el('pass-strip').getBoundingClientRect(); return (e.clientX - box.left) / box.width * (passes[passIndex]?.duration || 0); };
     el('pass-strip').addEventListener('pointerdown', e => { if (passIndex < 0) return; dragging = true; el('pass-strip').setPointerCapture(e.pointerId); moveTo(stripTime(e)); });
     el('pass-strip').addEventListener('pointermove', e => { if (dragging) moveTo(stripTime(e)); });
+    el('pass-strip').addEventListener('lostpointercapture', () => { dragging = false; });
     el('pass-strip').addEventListener('pointerup', () => { dragging = false; });
     el('play').addEventListener('click', () => {
         const p = passes[passIndex];
@@ -1031,7 +1042,6 @@
         onChange: src => { source = src; el('scenario').value = ''; reorbit('tca'); }
     });
     editor.setSource(source);
-    U.tabs(el('tabs'));
     computePasses();
     const first = handoff ? (passContaining(time) >= 0 ? passContaining(time) : bestPass()) : bestPass();
     if (first >= 0) selectPass(first, handoff && passContaining(time) >= 0 ? undefined : SCENARIOS.sband.at);

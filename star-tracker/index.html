@@ -21,8 +21,9 @@
 </header>
 
 <div class="tool-body">
-    <aside class="tool-panel" id="controls" aria-label="Simulation and tracker controls">
+    <aside class="tool-panel" id="controls" tabindex="-1" aria-label="Simulation and tracker controls">
         <div class="tool-panel-inner">
+            <a class="btn ghost jump-controls back-to-results" href="#main">Back to results ↑</a>
             <section class="sect" aria-labelledby="scenario-title">
                 <h2 id="scenario-title">Test scenario</h2>
                 <label class="fld"><span>Starting conditions</span>
@@ -43,6 +44,7 @@
             <section class="sect" aria-labelledby="orbit-title">
                 <h2 id="orbit-title">Spacecraft orbit</h2>
                 <div id="orbit-editor"></div>
+                <nav id="orbit-links" class="orbit-links" aria-label="Open this orbit in another tool" hidden></nav>
                 <p class="hint">Use a low Earth orbit from 120 to 2,000 km. Set the observation UTC near your TLE epoch.</p>
             </section>
 
@@ -105,7 +107,7 @@
         </div>
     </aside>
 
-    <main class="tool-main" id="main">
+    <main class="tool-main" id="main" tabindex="-1">
         <section class="card frame-card" aria-labelledby="frame-title">
             <div class="frame-toolbar">
                 <div>
@@ -123,6 +125,7 @@
                 <div class="sensor-screen" id="sensor-screen">
                     <canvas id="image" width="320" height="240" role="img" aria-label="Simulated monochrome camera image"></canvas>
                     <canvas id="overlay-canvas" aria-hidden="true"></canvas>
+                    <i id="match-ring" hidden aria-hidden="true"></i>
                 </div>
                 <div class="frame-placeholder" id="placeholder">Loading star catalog…</div>
             </div>
@@ -130,6 +133,9 @@
                 <span class="mono" id="frame-summary">—</span>
                 <span class="mono pixel-readout" id="pixel-readout" hidden></span>
                 <span class="frame-legend" id="legend" hidden><span class="key match"><i></i> Trusted match</span><span class="key unmatched"><i></i> Unmatched centroid</span><span class="key weak"><i></i> Down-weighted</span></span>
+            </div>
+            <div class="pin-readout" id="pin-readout" hidden><output id="pin-label"></output>
+                <button class="btn small ghost" type="button" id="clear-pin">Clear selection</button>
             </div>
             <div class="clock-deck">
                 <div class="row clock-row">
@@ -181,6 +187,7 @@
                 </div>
                 <details id="matches-detail">
                     <summary>Matched stars and residuals</summary>
+                    <p class="note match-help">Select a star to locate its centroid on the detector and follow its identification across frames.</p>
                     <div class="table-wrap"><table class="data">
                         <thead><tr><th>Star</th><th>V mag.</th><th>Instr. mag.</th><th>X (px)</th><th>Y (px)</th><th>Peak SNR</th><th>Residual (arcsec)</th><th>Fit weight</th></tr></thead>
                         <tbody id="matches"></tbody>
