@@ -10,7 +10,7 @@ function plain(html) {
         return entities[entity] || ' ';
     }).replace(/\s+/g, ' ').trim();
 }
-const projectSections = new Set(['opendraft', 'ty', 'lightning-detector', 'accessor', 'satellite-sim', 'syngrafi', 'photolib', 'chess-3d', 'lofall', 'intellistream', 'wormhole', '[removed]', 'kalman', 'space', 'debris', 'van-allen', 'star-tracker', 'rf-link']);
+const projectSections = new Set(['opendraft', 'ty', 'lightning-detector', 'accessor', 'satellite-sim', 'syngrafi', 'photolib', 'chess-3d', 'lofall', 'intellistream', 'wormhole', 'kalman', 'space', 'debris', 'van-allen', 'star-tracker', 'rf-link']);
 const aliases = {
     opendraft: ['open draft', 'writing workshop'], ty: ['tiny terminal agent', 'ollama', 'local AI agent', 'LLM'],
     'lightning-detector': ['lightning detector', 'AS3935', 'ESP32'], accessor: ['29', 'twenty nine', 'voice agent'],

@@ -49,10 +49,6 @@
         <priority>0.6</priority>
     </url>
     <url>
-        <loc>https://t-lind.github.io/[removed]/</loc>
-        <priority>0.7</priority>
-    </url>
-    <url>
         <loc>https://t-lind.github.io/kalman/</loc>
         <priority>0.5</priority>
     </url>

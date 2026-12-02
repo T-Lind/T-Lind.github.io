@@ -5,7 +5,7 @@
  var base = new URL('./', script.src);
  var items = [
   ['', 'Home'],
-  ['projects/', 'Projects', ['accessor', 'chess-3d', 'games', 'intellistream', 'kalman', 'lightning-detector', '[removed]', 'lofall', 'opendraft', 'orbits', 'photolib', 'research', 'satellite-sim', 'syngrafi', 'ty', 'wormhole']],
+  ['projects/', 'Projects', ['accessor', 'chess-3d', 'games', 'intellistream', 'kalman', 'lightning-detector', 'lofall', 'opendraft', 'orbits', 'photolib', 'research', 'satellite-sim', 'syngrafi', 'ty', 'wormhole']],
   ['space/', 'Tools', ['debris', 'van-allen', 'star-tracker', 'rf-link']],
   ['lit/', 'Lit', ['essays', 'motivation', 'reading']],
   ['profile/', 'Profile'],
