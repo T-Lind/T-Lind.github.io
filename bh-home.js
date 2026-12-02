@@ -1,4 +1,4 @@
-/* Homepage: random quote + live data widgets (single column). */
+/* Homepage: random quote and live data widgets. */
 (function () {
     "use strict";
 
@@ -32,8 +32,20 @@
         });
     }
 
+    // The hero has no dependency on third-party feeds.
+    function whenNear(id, start) {
+        var element = document.getElementById(id);
+        if (!element) return;
+        var observer = new IntersectionObserver(function (entries) {
+            if (!entries[0].isIntersecting) return;
+            observer.disconnect();
+            start();
+        }, { rootMargin: "320px" });
+        observer.observe(element);
+    }
+
     /* ---- random quote (new one every refresh) ---- */
-    (function quote() {
+    whenNear("quote-display", function () {
         var txt = document.getElementById("quote-text");
         var att = document.getElementById("quote-attribution");
         if (!txt) return;
@@ -43,10 +55,10 @@
             var a = "\u2014 " + q.author + (q.source ? ", " + q.source : "");
             if (att) att.textContent = a;
         }).catch(function () {});
-    })();
+    });
 
     /* ---- NASA APOD ---- */
-    (function apod() {
+    whenNear("apod-content", function () {
         var box = document.getElementById("apod-content");
         if (!box) return;
         cache("bh_apod", 3600000, function (done) {
@@ -71,10 +83,10 @@
                 btn.textContent = p.classList.contains("clamped") ? "Read more" : "Read less";
             });
         });
-    })();
+    });
 
     /* ---- next rocket launch ---- */
-    (function launch() {
+    whenNear("launch-content", function () {
         var box = document.getElementById("launch-content");
         if (!box) return;
         function norm(l) {
@@ -110,10 +122,10 @@
             var m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);
             el.textContent = "T\u2212" + pad(d) + "d " + pad(h) + "h " + pad(m) + "m " + pad(s) + "s";
         }
-    })();
+    });
 
     /* ---- recent commits ---- */
-    (function commits() {
+    whenNear("github-content", function () {
         var box = document.getElementById("github-content");
         if (!box) return;
         var H = { Accept: "application/vnd.github+json" };
@@ -171,10 +183,10 @@
                 }
             });
         }
-    })();
+    });
 
     /* ---- ISS position ---- */
-    (function iss() {
+    whenNear("iss-content", function () {
         var box = document.getElementById("iss-content");
         if (!box) return;
         function render(d) {
@@ -192,6 +204,18 @@
                 if (!box.querySelector(".iss-coords")) box.innerHTML = '<p class="loading">ISS data unavailable right now.</p>';
             });
         }
-        pull(); setInterval(pull, 10000);
-    })();
+        var timer;
+        var inView = false;
+        function syncPolling() {
+            clearInterval(timer);
+            if (!inView || document.hidden) return;
+            pull();
+            timer = setInterval(pull, 10000);
+        }
+        new IntersectionObserver(function (entries) {
+            inView = entries[0].isIntersecting;
+            syncPolling();
+        }).observe(box);
+        document.addEventListener("visibilitychange", syncPolling);
+    });
 })();

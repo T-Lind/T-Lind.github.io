@@ -9,9 +9,8 @@
     --text-color-alt: #8a8a8f;
     --background-color: #070708;
     --background-color-alt: #101012;
-    --bh-accent: #e9e9ec;
-    --bh-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --bh-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+    --bh-accent: #e6ae7d;
+    --bh-mono: var(--site-mono);
 }
 
 html {
@@ -27,7 +26,7 @@ html {
 body {
     position: relative;
     z-index: 0;
-    font-family: var(--bh-sans);
+    font-family: var(--bh-mono);
     padding-top: calc(var(--line-height) + 3.4rem) !important;
 }
 
@@ -79,9 +78,9 @@ body::after {
     height: min(112vmin, 1150px);
     z-index: -1;
     pointer-events: none;
-    background: url("public/bh-hero.png") center / contain no-repeat;
+    background: url("public/black-hole-detail.webp") center / contain no-repeat;
     mix-blend-mode: screen;
-    opacity: .52;
+    opacity: .32;
     -webkit-mask-image: radial-gradient(closest-side, #000 48%, transparent 90%);
     mask-image: radial-gradient(closest-side, #000 48%, transparent 90%);
     transform: translateZ(0);
@@ -93,7 +92,7 @@ body::after {
         right: -34vmin;
         width: 132vmin;
         height: 132vmin;
-        opacity: .4;
+        opacity: .25;
     }
 }
 
@@ -131,16 +130,16 @@ body::after {
 .main-content li,
 .main-content dd,
 .main-content dt {
-    font-family: var(--bh-sans);
-    font-size: 1.02rem;
-    line-height: 1.78;
+    font-family: var(--bh-mono);
+    font-size: .95rem;
+    line-height: 1.8;
     color: #c6c6c9;
 }
 .main-content strong { color: #fff; font-weight: 650; }
 .main-content em { color: #e0e0e2; }
 
 h1, h2, h3, h4, h5, h6 {
-    font-family: var(--bh-sans);
+    font-family: var(--bh-mono);
     font-weight: 650;
     letter-spacing: -.01em;
     color: #fff;
@@ -235,12 +234,12 @@ figcaption { font-size: .78rem; color: var(--text-color-alt); margin-top: .6rem;
     left: 0;
     width: 3.2rem;
     height: 2px;
-    background: #fff;
+    background: var(--bh-accent);
 }
 .page-head-title {
-    font-size: clamp(2.1rem, 5vw, 3.4rem);
+    font-size: clamp(2.1rem, 5vw, 3.6rem);
     line-height: 1.02;
-    letter-spacing: -.03em;
+    letter-spacing: -.065em;
     margin: 0;
     text-transform: none;
     color: #fff;
@@ -326,6 +325,14 @@ figcaption { font-size: .78rem; color: var(--text-color-alt); margin-top: .6rem;
 .project-tag { color: #e7e7ea; }
 
 /* Cards grow with their content; screenshots keep a useful, consistent crop. */
+.project-index { width: 100%; max-width: 72rem; }
+.project-index .projects-container:not(.project-sections) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+}
+.project-index .project-card { justify-content: flex-start; }
+.project-index .project-card .project-tags { margin-top: auto; padding-top: .65rem; }
+.project-index .project-title { margin: 0; font-weight: 550; letter-spacing: -.045em; }
+.project-index .project-description { font-size: .9rem; line-height: 1.7; }
 .projects-container { padding: 0; grid-auto-rows: auto; }
 .projects-container.project-sections { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); margin-bottom: 2rem; }
 .project-card, .project-card-noimg, .project-card-noimg-tall { height: auto; gap: .85rem; min-width: 0; }
@@ -408,7 +415,7 @@ canvas[data-cosmos] {
     line-height: 1.4;
 }
 .timeline-dates {
-    font-family: var(--bh-sans);
+    font-family: var(--bh-mono);
     font-size: .7rem;
     letter-spacing: .04em;
     color: #9a9a9e;
@@ -416,7 +423,7 @@ canvas[data-cosmos] {
 }
 .timeline-org {
     margin-top: .1rem;
-    font-family: var(--bh-sans);
+    font-family: var(--bh-mono);
     font-size: .74rem;
     letter-spacing: .05em;
     color: #cfcfd4;
@@ -445,7 +452,7 @@ canvas[data-cosmos] {
     margin-top: .95rem;
 }
 .chip {
-    font-family: var(--bh-sans);
+    font-family: var(--bh-mono);
     font-size: .68rem;
     letter-spacing: .04em;
     color: #d0d0d3;
@@ -474,7 +481,7 @@ canvas[data-cosmos] {
 .entry-list > li:last-child { padding-bottom: 0; border-bottom: none; }
 .entry-title { color: #fff; font-weight: 600; line-height: 1.5; }
 .entry-year {
-    font-family: var(--bh-sans);
+    font-family: var(--bh-mono);
     font-size: .7rem;
     font-weight: 500;
     color: #9a9a9e;
@@ -482,7 +489,7 @@ canvas[data-cosmos] {
 }
 .entry-meta {
     margin-top: .15rem;
-    font-family: var(--bh-sans);
+    font-family: var(--bh-mono);
     font-size: .7rem;
     letter-spacing: .04em;
     color: #8a8a8f;

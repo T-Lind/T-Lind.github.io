@@ -116,9 +116,13 @@
         }
         input.addEventListener("input", function () { clearTimeout(timer); ++generation; timer = setTimeout(render, 100); });
         container.addEventListener("keydown", function (event) {
-            // Keep page/game hotkeys out of a search session. Native dialog
-            // Escape behavior still runs because its default is not cancelled.
+            // Keep page/game hotkeys out of a search session.
             event.stopPropagation();
+            if (event.key === "Escape" && dialog?.open) {
+                event.preventDefault();
+                dialog.close();
+                return;
+            }
             if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
                 event.preventDefault(); input.focus(); return;
             }

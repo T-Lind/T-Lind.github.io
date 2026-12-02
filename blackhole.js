@@ -3,11 +3,11 @@
  * Every light ray around a non-rotating black hole stays in one plane, and its
  * shape in that plane depends only on its impact parameter b. So instead of
  * integrating ~100-600 geodesic steps per pixel, the page integrates ~512
- * representative rays once at startup (in JavaScript, ~50 ms) and stores
+ * representative rays in short batches at startup and stores
  * u = 1/r along each one in a table. Each pixel then finds where its ray
  * crosses the disk plane analytically and reads the radius from the table:
  * a handful of texture fetches instead of a long loop. The time saved buys
- * native-resolution rendering, supersampling of the thin photon rings,
+ * adaptive resolution, a pixel-filtered photon ring,
  * correct relativistic Doppler shifts, anti-aliased lensed stars, and bloom.
  *
  * Units: Schwarzschild radius RS = 1 (so M = 0.5).
@@ -21,18 +21,26 @@
   const admireBtn = document.getElementById("admire");
   const motionBtn = document.getElementById("motion");
 
-  function showFallback() {
-    document.getElementById("fallback").style.display = "grid";
-    admireBtn.disabled = true;
-    motionBtn.disabled = true;
-    hint.hidden = true;
-  }
+  const ui = document.getElementById("ui");
+  const caption = document.getElementById("scene-state");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const saveData = navigator.connection?.saveData === true;
+  const smallDevice = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4;
+  let gl, table;
+  let ready = false, starting = false, failed = false;
+  let generation = 0;
+  let explicitlyRequested = false;
+  const yieldTask = () => new Promise(resolve => setTimeout(resolve, 0));
 
-  const gl = canvas.getContext("webgl2", {
-    antialias: false, alpha: false, depth: false, stencil: false,
-    powerPreference: "high-performance", preserveDrawingBuffer: false
-  });
-  if (!gl) { showFallback(); return; }
+  function showFallback() {
+    if (immersive) setImmersive(false);
+    ready = false;
+    failed = true;
+    stopFrame();
+    hero.classList.remove("live");
+    ui.hidden = true;
+    caption.textContent = "Still view";
+  }
 
   /* ================================================================
    * Geodesic table
@@ -54,7 +62,8 @@
     return side ? BC + Math.exp(L) : BC - Math.exp(L);
   }
 
-  function buildTable() {
+  async function buildTable() {
+    let sliceStart = performance.now();
     const lut = new Float32Array(NT * NROWS);
     const psiEnd = new Float64Array(NROWS);
     const P = [], U = [], V = [];
@@ -111,11 +120,14 @@
         if (scatter) lut[row * NT + (NT - 1 - j)] = val;
       }
       psiEnd[row] = scatter ? 2 * end : end;
+      if (performance.now() - sliceStart > 6) {
+        await yieldTask();
+        sliceStart = performance.now();
+      }
     }
     return { lut, psiEnd };
   }
 
-  const table = buildTable();
   const meta = new Float32Array(NROWS * 4);
   let metaDist = -1;
 
@@ -245,18 +257,16 @@ float diskTexture(float r, float az, out float knot){
     acc += w * lane * (0.25 + 1.35 * smoothstep(0.28, 0.80, n));
     wsum += w;
   }
-  /* A few long, narrow hot arcs. */
-  knot = 0.0;
-  for (int k = 0; k < 4; k++){
-    float fk = float(k);
-    float rk = 3.65 + fk * 1.65;
-    float a = az + omega(rk) * uTime - fk * 1.9;
-    float da = atan(sin(a), cos(a));
-    float dr = (r - rk) / 0.38;
-    knot += exp(-dr * dr - (da / 0.38) * (da / 0.38));
-  }
-  knot = min(knot, 1.0);
-  return acc / max(wsum, 1e-3) + 0.85 * knot;
+  // Only the nearest hot arc contributes appreciably at this radius.
+  float k = clamp(floor((r - 3.65) / 1.65 + 0.5), 0.0, 3.0);
+  float rk = 3.65 + k * 1.65;
+  float a = az + omega(rk) * uTime - k * 1.9;
+  float dr = (r - rk) / 0.36;
+  knot = exp(-dr * dr - (1.0 - cos(a)) * 13.0);
+  // Corrugated filaments follow the gas. Broad arcs interrupt the fine circular lanes.
+  float phase = r * 19.0 + 2.4 * sin(az * 3.0 + r - 0.13 * uTime);
+  float filament = 0.5 + 0.5 * cos(phase);
+  return acc / max(wsum, 1e-3) * (0.80 + 0.40 * filament) + 0.80 * knot;
 }
 
 /* Emission and opacity where a ray pierces the disk.
@@ -276,7 +286,7 @@ vec4 shadeDisk(vec3 p, float r, float lambdaY){
 
   float g = sqrt(1.0 - 1.5 / r) / (1.0 + omega(r) * lambdaY) / uCamLapse;
   g = clamp(g, 0.15, 4.0);
-  float T = 4700.0 * pow(R_IN / r, 0.78) * (1.0 + 0.3 * knot);
+  float T = 6600.0 * pow(R_IN / r, 0.95) * (0.89 + 0.18 * tex + 0.22 * knot);
   vec3 col = blackbody(T * g);
   float beam = pow(g, uBeam);
 
@@ -386,7 +396,6 @@ vec3 stars(vec3 d, vec3 dx, vec3 dy){
 }
 
 void main(){
-  float px = 2.0 / uRes.y;
   vec2 uv = (2.0 * gl_FragCoord.xy - uRes) / uRes.y - uOffset;
 
   Hit h = trace(uv);
@@ -400,30 +409,19 @@ void main(){
     col += skyVis * sky;
   }
 
-  /* The shadow edge and the higher-order photon rings are far thinner than
-     a pixel; supersample only the thin annulus where they live. */
-  if (abs(h.b - BC) < max(0.05, 4.0 * bw)){
-    vec2 o[4] = vec2[4](vec2(0.125, 0.375), vec2(-0.375, 0.125), vec2(-0.125, -0.375), vec2(0.375, -0.125));
-    for (int i = 0; i < 4; i++){
-      Hit s = trace(uv + o[i] * px);
-      vec3 sk = textureLod(uSky, s.dir, 0.0).rgb * 0.125;
-      col += s.col + s.trans * s.esc * sk;
-    }
-    col *= 0.2;
-  }
-
-  /* Faint warm glow on the critical curve: light that orbited the photon
-     sphere several times, too thin to resolve individually. */
-  float ringW = max(0.02, bw * 0.85);
+  // Filter the unresolved critical curve to a pixel-wide footprint. Fade
+  // its peak as the footprint grows to keep the ring thin at low resolution.
+  float ringW = max(0.012, bw * 0.75);
   float ringD = (h.b - BC) / ringW;
-  col += vec3(1.0, 0.80, 0.52) * exp(-ringD * ringD) * 0.28 * uDiskBright;
+  float ring = exp(-ringD * ringD) * (0.012 / ringW);
+  col += vec3(1.0, 0.82, 0.59) * ring * 0.55 * uDiskBright;
 
   // Half floats overflow above 65504; one Inf would smear through the bloom.
   fragColor = vec4(min(col, vec3(2000.0)) * uOutScale, 1.0);
 }`;
 
   /* Nebula and galactic band, baked once into a small cube map: smooth
-     content, so 256² per face is plenty and sampling it is one fetch. */
+     content, so 64–128² per face is plenty and sampling it is one fetch. */
   const FS_SKY = `#version 300 es
 precision highp float;
 precision highp int;
@@ -465,7 +463,7 @@ void main(){
   vec3 col = mix(vec3(0.010, 0.013, 0.030), vec3(0.030, 0.012, 0.028), neb);
   col *= 0.45 + 0.55 * cloud;
   float lanes = smoothstep(0.42, 0.68, dust);
-  vec3 glow = mix(vec3(0.050, 0.045, 0.090), vec3(0.120, 0.080, 0.060), core);
+  vec3 glow = mix(vec3(0.031, 0.054, 0.105), vec3(0.110, 0.070, 0.052), core);
   col += glow * band * (0.35 + 0.9 * cloud) * (1.0 - 0.75 * lanes);
   col += vec3(0.012, 0.010, 0.022) * smoothstep(0.55, 0.9, neb);
   fragColor = vec4(col * 8.0, 1.0);
@@ -533,7 +531,7 @@ void main(){
   vec2 uv = gl_FragCoord.xy / uRes;
   vec2 c = uv - 0.5;
   float r2 = dot(c, c);
-  vec2 ca = c * r2 * 0.005;
+  vec2 ca = c * r2 * 0.0015;
   vec3 col;
   col.r = texture(uScene, uv + ca).r;
   col.g = texture(uScene, uv).g;
@@ -559,24 +557,30 @@ void main(){
     const s = gl.createShader(type);
     gl.shaderSource(s, src);
     gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) {
-      console.error(gl.getShaderInfoLog(s));
-      throw new Error("shader compile failed");
-    }
     return s;
   }
   function program(fsSrc, names) {
     const p = gl.createProgram();
-    gl.attachShader(p, compile(gl.VERTEX_SHADER, VS));
-    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fsSrc));
+    const shaders = [compile(gl.VERTEX_SHADER, VS), compile(gl.FRAGMENT_SHADER, fsSrc)];
+    for (const shader of shaders) gl.attachShader(p, shader);
     gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
-      console.error(gl.getProgramInfoLog(p));
-      throw new Error("program link failed");
+    return { p, shaders, names, u: {} };
+  }
+  async function finishPrograms(programs, version) {
+    const parallel = gl.getExtension("KHR_parallel_shader_compile");
+    for (const item of programs) {
+      while (parallel && version === generation &&
+             !gl.getProgramParameter(item.p, parallel.COMPLETION_STATUS_KHR)) {
+        await new Promise(resolve => setTimeout(resolve, 16));
+      }
+      if (version !== generation || gl.isContextLost()) return false;
+      if (!gl.getProgramParameter(item.p, gl.LINK_STATUS)) {
+        throw new Error(item.shaders.map(shader => gl.getShaderInfoLog(shader)).join(" ") || gl.getProgramInfoLog(item.p));
+      }
+      for (const shader of item.shaders) { gl.detachShader(item.p, shader); gl.deleteShader(shader); }
+      for (const name of item.names) item.u[name] = gl.getUniformLocation(item.p, name);
     }
-    const u = {};
-    for (const n of names) u[n] = gl.getUniformLocation(p, n);
-    return { p, u };
+    return true;
   }
   function makeTex(w, h, internal, format, type, filter, data) {
     const t = gl.createTexture();
@@ -597,7 +601,7 @@ void main(){
   }
   function freeTarget(t) { if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); } }
 
-  function setupGL() {
+  async function setupGL(version) {
     R = { w: 0, h: 0, scene: null, down: [], up: [] };
     // HDR targets when float rendering is available; otherwise store the
     // scene scaled down in 8 bits and scale it back up when compositing.
@@ -624,6 +628,11 @@ void main(){
     R.comp = program(FS_COMPOSITE, ["uScene", "uBloom", "uRes", "uInScale", "uExposure", "uBloomStrength", "uGrain", "uVignette"]);
     const sky = program(FS_SKY, ["uFace", "uSize"]);
 
+    // Queue all shader links before integrating the rays so drivers can
+    // compile in parallel with CPU work. Reuse the table after context loss.
+    table ??= await buildTable();
+    if (version !== generation || !(await finishPrograms([R.scene, R.dProg, R.upP, R.comp, sky], version))) return;
+
     R.vao = gl.createVertexArray();
     gl.bindVertexArray(R.vao);
 
@@ -633,7 +642,7 @@ void main(){
     metaDist = -1;
 
     // Bake the sky cube map.
-    const SKY = 256;
+    const SKY = smallDevice ? 64 : 128;
     R.sky = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, R.sky);
     for (let f = 0; f < 6; f++) {
@@ -676,12 +685,12 @@ void main(){
     R.w = w; R.h = h;
   }
 
-  try { setupGL(); } catch (e) { console.error(e); showFallback(); return; }
+
 
   /* ================================================================
    * Camera state + interaction
    * ================================================================ */
-  const PRESET = { az: 0.55, el: 0.16, dist: 11.5, offX: 0.52, offY: 0.22 };
+  const PRESET = { az: 0.55, el: 0.16, dist: 19, offX: 0.48, offY: 0.08 };
   const state = {
     az: PRESET.az, el: PRESET.el, dist: PRESET.dist,
     tAz: PRESET.az, tEl: PRESET.el, tDist: PRESET.dist,
@@ -690,10 +699,9 @@ void main(){
   };
   const MIN_DIST = 9.0, MAX_DIST = 26.0;
   let immersive = false;
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  let motionPaused = reducedMotion.matches;
+  let motionPaused = reducedMotion.matches || saveData;
   let simulationTime = 0;
-  let heroVisible = true;
+  let heroVisible = false;
   let contextLost = false;
   let frameId = 0;
   let last = performance.now();
@@ -701,7 +709,7 @@ void main(){
   let cssW = 1, cssH = 1;
 
   function requestFrame() {
-    if (frameId || document.hidden || !heroVisible || contextLost) return;
+    if (!ready || frameId || document.hidden || !heroVisible || contextLost) return;
     if (!lastRender) last = performance.now();
     frameId = requestAnimationFrame(frame);
   }
@@ -711,15 +719,14 @@ void main(){
     lastRender = 0;
   }
   function setFraming() {
-    // CSS positions the title; the camera uses the same anchor, including
-    // mobile media queries and any difference between svh and canvas height.
+    // The canvas fills the hero, so its optical axis uses the same
+    // fractional anchor as the responsive poster.
     const layout = window.getComputedStyle(hero);
-    const heroRect = hero.getBoundingClientRect();
-    const x = (parseFloat(layout.getPropertyValue("--hero-x")) || 76) / 100;
-    const y = (parseFloat(layout.getPropertyValue("--hero-y")) || 39) / 100;
-    state.tOffX = immersive ? 0.0 : 2 * x * heroRect.width / cssW - 1;
-    state.tOffY = immersive ? 0.0 : 1 - 2 * y * heroRect.height / cssH;
-    state.tDist = immersive ? 16.0 : parseFloat(layout.getPropertyValue("--hero-distance")) || PRESET.dist;
+    const x = parseFloat(layout.getPropertyValue("--hero-x")) / 100;
+    const y = parseFloat(layout.getPropertyValue("--hero-y")) / 100;
+    state.tOffX = immersive ? 0 : 2 * x - 1;
+    state.tOffY = immersive ? 0 : 1 - 2 * y;
+    state.tDist = immersive ? 20.0 : parseFloat(layout.getPropertyValue("--hero-distance")) || PRESET.dist;
     requestFrame();
   }
   const onUI = (e) => e.target && e.target.closest && e.target.closest("#ui, #site-nav, .site-search-dialog");
@@ -797,46 +804,43 @@ void main(){
    * so the resolution settles instead of oscillating.
    * ================================================================ */
   const DPR_CAP = Math.min(window.devicePixelRatio || 1, 2);
-  const MIN_BUDGET = 0.25e6;
-  let budget = 1.3e6;       // render pixels; starts modest, grows if the GPU keeps up
+  const MIN_BUDGET = 90000;
+  let budget = smallDevice ? 180000 : 360000;
   let ceiling = Infinity;
   let ceilingSince = 0;
-  let renderScale = 1;
   let winFrames = 0, winTime = 0, fastWindows = 0, skipWindow = true;
 
   function targetSize() {
     const maxPx = cssW * cssH * DPR_CAP * DPR_CAP;
-    const px = Math.max(MIN_BUDGET, Math.min(budget, maxPx));
+    const px = Math.min(budget, maxPx);
     const s = Math.sqrt(px / (cssW * cssH));
     return [Math.max(2, Math.round(cssW * s)), Math.max(2, Math.round(cssH * s))];
   }
-  function resize(force) {
+  function resize() {
     const [w, h] = targetSize();
     // Ignore changes under ~4% so small budget tweaks don't reallocate.
-    if (!force && R.w && Math.abs(w - R.w) / R.w < 0.04 && Math.abs(h - R.h) / R.h < 0.04 &&
+    if (R.w && Math.abs(w - R.w) / R.w < 0.04 && Math.abs(h - R.h) / R.h < 0.04 &&
         canvas.width === R.w) return;
-    if (w === R.w && h === R.h && !force) return;
     canvas.width = w; canvas.height = h;
     allocTargets(w, h);
-    renderScale = w / cssW;
   }
   function adapt(interval, now) {
     // Intervals only span consecutive rendered frames (pauses reset the
     // clock), so long ones are real slowness. Slow devices close a window
-    // after ~1.5 s instead of waiting for 24 frames.
+    // after three costly frames instead of waiting for 24.
     winFrames++; winTime += Math.min(interval, 1000);
-    if (winFrames < 24 && !(winFrames >= 3 && winTime > 1500)) return;
+    if (winFrames < 24 && !(winFrames >= 3 && winTime > 360)) return;
     const avg = winTime / winFrames;
     winFrames = 0; winTime = 0;
-    if (skipWindow) { skipWindow = false; return; }
+    if (skipWindow) { skipWindow = false; if (avg < 55) return; }
     if (now - ceilingSince > 30000) ceiling = Infinity; // retry occasionally
-    if (avg > 24) {
+    if (avg > (immersive ? 24 : 42)) {
       ceiling = budget * 0.92; ceilingSince = now;
-      budget = Math.max(MIN_BUDGET, budget * (avg > 40 ? 0.6 : 0.78));
+      budget = Math.max(MIN_BUDGET, R.w * R.h * (avg > 60 ? 0.52 : 0.78));
       fastWindows = 0;
-    } else if (avg < 18.5) {
+    } else if (avg < (immersive ? 18.5 : 36)) {
       if (++fastWindows >= 2 && budget * 1.2 < ceiling) {
-        budget *= 1.2;
+        budget = Math.min(2400000, cssW * cssH * DPR_CAP * DPR_CAP, budget * 1.2);
         fastWindows = 0;
       }
     } else {
@@ -848,82 +852,124 @@ void main(){
     const r = canvas.getBoundingClientRect();
     cssW = r.width || window.innerWidth;
     cssH = r.height || window.innerHeight;
-    if (!contextLost) resize(true);
+    if (ready) resize();
     if (!immersive) setFraming();
     requestFrame();
   }
-  window.addEventListener("resize", measure);
+  new ResizeObserver(measure).observe(canvas);
   measure();
 
   /* ================================================================
    * UI wiring
    * ================================================================ */
   function updateMotion() {
-    motionBtn.innerHTML = motionPaused ? "&#9654; PLAY" : "&#10074;&#10074; PAUSE";
+    motionBtn.textContent = motionPaused ? "Play" : "Pause";
     motionBtn.setAttribute("aria-label", motionPaused ? "Play black hole animation" : "Pause black hole animation");
+    caption.textContent = ready ? (motionPaused ? "Paused" : "Live view") : starting ? "Starting…" : "Still view";
     requestFrame();
   }
-  motionBtn.addEventListener("click", () => { motionPaused = !motionPaused; updateMotion(); });
-  reducedMotion.addEventListener("change", () => { motionPaused = reducedMotion.matches; updateMotion(); });
-  updateMotion();
-  setTimeout(() => { if (!immersive) hint.classList.add("dim"); }, 8000);
-
-  const onScroll = () => document.body.classList.toggle("scrolled", window.scrollY > 40);
-  window.addEventListener("scroll", onScroll, { passive: true });
-  onScroll();
-  window.addEventListener("load", () => {
-    if (!location.hash) return;
-    const el = document.querySelector(location.hash);
-    if (el) setTimeout(() => el.scrollIntoView(), 60);
+  motionBtn.addEventListener("click", () => {
+    explicitlyRequested = true;
+    motionPaused = !motionPaused;
+    if (!motionPaused) startIfNeeded();
+    updateMotion();
   });
+  reducedMotion.addEventListener("change", () => {
+    motionPaused = reducedMotion.matches || saveData;
+    if (!motionPaused) startIfNeeded();
+    updateMotion();
+  });
+  if (!window.WebGL2RenderingContext) { showFallback(); return; }
+  ui.hidden = false;
+  updateMotion();
 
   const coarse = window.matchMedia("(pointer: coarse)");
   function setImmersive(on) {
     immersive = on;
+    winFrames = winTime = fastWindows = 0;
+    skipWindow = true;
     document.body.classList.toggle("immersive", on);
     if (on) window.scrollTo(0, 0);
-    admireBtn.innerHTML = on ? "&#10005; EXIT" : "&#9673; ADMIRE";
+    admireBtn.textContent = on ? "× Exit" : "◎ Admire";
     admireBtn.setAttribute("aria-pressed", String(on));
     document.dispatchEvent(new CustomEvent("admirechange", { detail: { active: on } }));
     state.tAz = PRESET.az; state.tEl = PRESET.el;
     endDrag();
     setFraming();
     state.lastInput = on ? performance.now() : 0;
-    hint.textContent = !on ? "CLICK ◉ ADMIRE TO EXPLORE"
-      : coarse.matches ? "[ DRAG ORBIT · PINCH ZOOM ]"
-      : "[ DRAG ORBIT · SHIFT/RIGHT-DRAG PAN · SCROLL ZOOM · ESC EXIT ]";
-    hint.classList.remove("dim");
-    setTimeout(() => { if (!immersive) hint.classList.add("dim"); }, 5000);
+    hint.hidden = !on;
+    hint.textContent = coarse.matches ? "Drag to orbit · Pinch to zoom" : "Drag to orbit · Shift-drag to pan · Scroll to zoom · Esc to exit";
+    if (on) { explicitlyRequested = true; startIfNeeded(); }
   }
   admireBtn.addEventListener("click", () => setImmersive(!immersive));
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && immersive) { setImmersive(false); admireBtn.focus(); }
   });
 
-  // Stop rendering when the hero is covered or the tab is hidden.
-  const heroObserver = new IntersectionObserver(([entry]) => {
-    heroVisible = entry.isIntersecting;
-    if (heroVisible) { skipWindow = true; requestFrame(); } else stopFrame();
-  });
-  heroObserver.observe(hero);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stopFrame(); else { skipWindow = true; requestFrame(); }
-  });
+  async function startIfNeeded() {
+    if (ready || starting || failed || contextLost || document.hidden || !heroVisible || (motionPaused && !immersive)) return;
+    starting = true;
+    const version = ++generation;
+    updateMotion();
+    try {
+      gl ??= canvas.getContext("webgl2", {
+        antialias: false, alpha: false, depth: false, stencil: false,
+        powerPreference: "default", preserveDrawingBuffer: false,
+        failIfMajorPerformanceCaveat: !explicitlyRequested
+      });
+      if (!gl) {
+        // A slow software renderer can still be tried explicitly with Play.
+        if (explicitlyRequested || !window.WebGL2RenderingContext) showFallback();
+        else {
+          motionPaused = true;
+          starting = false;
+          updateMotion();
+        }
+        return;
+      }
+      await setupGL(version);
+      if (version !== generation || gl.isContextLost()) return;
+      ready = true;
+      measure();
+      state.offX = state.tOffX; state.offY = state.tOffY; state.dist = state.tDist;
+      updateMotion();
+    } catch (error) {
+      if (version === generation) { console.error(error); showFallback(); }
+    } finally {
+      if (version === generation) starting = false;
+    }
+  }
 
+  // An observer and a paint opportunity keep offscreen and reduced-motion
+  // visits on the static plate, without holding up links or the first paint.
+  function resumeVisible() {
+    if (document.hidden || !heroVisible) { stopFrame(); return; }
+    skipWindow = true;
+    if (ready) requestFrame();
+    else if (!motionPaused || immersive) {
+      firstPlate.then(() => requestAnimationFrame(() => setTimeout(startIfNeeded, 0)));
+    }
+  }
+  const firstPlate = document.querySelector(".hero-plate img").decode().catch(() => {});
+  new IntersectionObserver(([entry]) => {
+    heroVisible = entry.isIntersecting;
+    resumeVisible();
+  }).observe(hero);
+  document.addEventListener("visibilitychange", resumeVisible);
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
+    generation++;
+    ready = starting = false;
     contextLost = true;
     stopFrame();
+    hero.classList.remove("live");
+    if (immersive) setImmersive(false);
+    updateMotion();
   });
   canvas.addEventListener("webglcontextrestored", () => {
-    try { setupGL(); } catch (err) { console.error(err); showFallback(); return; }
     contextLost = false;
-    resize(true);
-    requestFrame();
+    resumeVisible();
   });
-
-  setFraming();
-  state.offX = state.tOffX; state.offY = state.tOffY; state.dist = state.tDist;
 
   /* ================================================================
    * Render loop
@@ -942,7 +988,7 @@ void main(){
   }
 
   function render() {
-    resize(false);
+    resize();
     const W = R.w, H = R.h;
 
     if (Math.abs(state.dist - metaDist) > 1e-5) {
@@ -1013,8 +1059,8 @@ void main(){
     gl.uniform2f(C.u.uRes, W, H);
     gl.uniform1f(C.u.uInScale, 1 / R.fmt.scale);
     gl.uniform1f(C.u.uExposure, 0.8);
-    gl.uniform1f(C.u.uBloomStrength, 0.55 / D.length);
-    gl.uniform1f(C.u.uGrain, 0.016);
+    gl.uniform1f(C.u.uBloomStrength, 0.42 / D.length);
+    gl.uniform1f(C.u.uGrain, 0.008);
     gl.uniform1f(C.u.uVignette, 0.85);
     draw(null, W, H);
   }
@@ -1022,9 +1068,10 @@ void main(){
   function frame(now) {
     frameId = 0;
     const animating = !motionPaused;
-    // Cap at ~60 fps on high-refresh displays: a background hero does not
-    // need 120-144 Hz, and it halves the power draw there.
-    if (lastRender && now - lastRender < 12.5) { frameId = requestAnimationFrame(frame); return; }
+    // Spend fewer frames on ambient motion. Direct manipulation gets a
+    // higher cadence, while adaptive resolution tracks each mode separately.
+    const minInterval = immersive ? 15 : 31;
+    if (lastRender && now - lastRender < minInterval) { frameId = requestAnimationFrame(frame); return; }
     const interval = lastRender ? now - lastRender : 16.7;
     const dt = Math.max(0, Math.min((now - last) / 1000, 0.1));
     last = now;
@@ -1048,6 +1095,7 @@ void main(){
     lastRender = now;
 
     render();
+    if (!hero.classList.contains("live")) hero.classList.add("live");
 
     if ((animating || settling) && heroVisible && !document.hidden) {
       frameId = requestAnimationFrame(frame);

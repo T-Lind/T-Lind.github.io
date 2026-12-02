@@ -1,3 +1,5 @@
+@import url("typography.css");
+
 :root {
   color-scheme: light;
   --reader-bg: #faf8f3;
@@ -9,7 +11,7 @@
   --reader-size: 20px;
   --reader-measure: 65ch;
   --reader-font: Georgia, "Times New Roman", serif;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--site-mono);
   background: var(--reader-bg);
   color: var(--reader-ink);
   scroll-padding-top: 6rem;
@@ -68,7 +70,7 @@ button:disabled { cursor: default; opacity: .4; }
 .reader-resume { margin-top: 1.2rem; color: var(--reader-accent); }
 .reader-prose { font-family: var(--reader-font); font-size: 1em; line-height: 1.85; font-weight: 400; overflow-wrap: break-word; }
 .reader-prose p { margin: 0 0 1.2em; }
-.reader-prose h2, .reader-prose h3 { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 550; line-height: 1.4; margin: 2.8em 0 1.25em; scroll-margin-top: 6rem; }
+.reader-prose h2, .reader-prose h3 { font-family: var(--site-mono); font-weight: 550; line-height: 1.4; margin: 2.8em 0 1.25em; scroll-margin-top: 6rem; }
 .reader-prose h2 { font-size: 1.15em; }
 .reader-prose h3 { font-size: 1em; }
 .reader-prose > :first-child { margin-top: 0; }

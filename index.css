@@ -1,5 +1,7 @@
+@import url("typography.css");
+
 :root {
-    --font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-family: var(--site-mono);
     --line-height: 1.60rem;
     --border-thickness: 2px;
     --text-color: #222;

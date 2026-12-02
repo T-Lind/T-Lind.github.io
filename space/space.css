@@ -1,3 +1,5 @@
+@import url("../typography.css");
+
 /* Space environment tools: instrument-panel layout on the site's deep-space theme. */
 :root {
     --bg: #070708;
@@ -14,8 +16,8 @@
     --good: #8fd694;
     --warn: #ffc069;
     --bad: #ff8a80;
-    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: var(--site-mono);
+    --mono: var(--site-mono);
     color-scheme: dark;
 }
 * { box-sizing: border-box; }

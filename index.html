@@ -3,280 +3,32 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>The Home of T-Lind</title>
+<title>Tiernan Lindauer · Software, research &amp; physics</title>
 <meta name="description" content="Tiernan Lindauer's software, research, browser games, and experiments in physics. Explore a real-time black hole and the projects below." />
 <link rel="canonical" href="https://t-lind.github.io/" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Tiernan Lindauer" />
-<meta property="og:title" content="The Home of T-Lind" />
+<meta property="og:title" content="Tiernan Lindauer · Software, research &amp; physics" />
 <meta property="og:description" content="Tiernan Lindauer's software, research, browser games, and experiments in physics." />
 <meta property="og:url" content="https://t-lind.github.io/" />
 <meta property="og:image" content="https://t-lind.github.io/public/bh-hero.png" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="The Home of T-Lind" />
+<meta name="twitter:title" content="Tiernan Lindauer · Software, research &amp; physics" />
 <meta name="twitter:description" content="Tiernan Lindauer's software, research, browser games, and experiments in physics." />
 <meta name="twitter:image" content="https://t-lind.github.io/public/bh-hero.png" />
+<link rel="stylesheet" href="typography.css" />
 <link rel="stylesheet" href="site-nav.css" data-site-nav-style />
-<style>
-  :root { color-scheme: dark; }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: 100%; background: #000; }
-  html { scroll-behavior: smooth; }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-  body { overflow-x: hidden; }
-  body {
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    -webkit-font-smoothing: antialiased;
-  }
-  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-  body.immersive #gl { cursor: grab; touch-action: none; }
-  body.immersive #gl:active { cursor: grabbing; }
-
-  /* ---- Welcome / header, sitting inside the black hole's shadow ---- */
-  #hero {
-    --hero-x: 76%;
-    --hero-y: 39%;
-    --hero-distance: 11.5;
-    --hero-title-size: clamp(2.2rem, min(4.25vw, 9vh), 5rem);
-    --hero-title-width: 44vw;
-    position: relative; height: 100vh; height: 100svh; overflow: hidden;
-  }
-  #welcome {
-    position: absolute;
-    left: var(--hero-x);
-    top: var(--hero-y);
-    width: var(--hero-title-width);
-    transform: translate(-50%, -50%);
-    text-align: center;
-    pointer-events: none;
-    user-select: none;
-    z-index: 3;
-    opacity: 1;
-  }
-  #welcome .inner {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    width: 100%;
-  }
-  #welcome h1 {
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    font-size: var(--hero-title-size);
-    font-weight: 600;
-    letter-spacing: -.015em;
-    line-height: .98;
-    white-space: nowrap;
-    color: #fff;
-    text-shadow: 0 2px 12px rgba(0,0,0,.85), 0 0 44px rgba(0,0,0,.7), 0 0 70px rgba(255,255,255,.28);
-  }
-  body.immersive #welcome, body.immersive .hero-summary { display: none; }
-  body.immersive #scroll-cue { display: none; }
-  .hero-summary {
-    position: absolute;
-    left: 50%;
-    top: calc(100% + 1rem);
-    transform: translateX(-50%);
-    width: min(100%, 28rem);
-    font-size: clamp(.82rem, 1.1vw, .95rem);
-    line-height: 1.6;
-    text-align: center;
-    letter-spacing: .035em;
-    text-wrap: balance;
-    color: rgba(255,255,255,.92);
-    text-shadow: 0 0 4px #000, 0 0 10px rgba(0,0,0,.9);
-    pointer-events: none;
-    z-index: 3;
-  }
-  .skip-link {
-    position: fixed; top: .7rem; left: 1rem; z-index: 200;
-    transform: translateY(-200%);
-    background: #fff; color: #08080a; padding: .75rem 1rem;
-    font-size: .85rem; text-decoration: none;
-  }
-  .skip-link:focus { transform: none; outline: 2px solid #fff; outline-offset: 3px; }
-
-  #ui {
-    position: absolute;
-    left: max(1rem, env(safe-area-inset-left));
-    bottom: max(1rem, env(safe-area-inset-bottom));
-    z-index: 4;
-    display: flex; gap: .6rem; align-items: center;
-  }
-  #admire, #motion, #admire-sound {
-    font-family: inherit;
-    font-size: clamp(.58rem, 1.3vw, .72rem);
-    letter-spacing: .26em;
-    text-indent: .26em;
-    color: rgba(255,255,255,.78);
-    background: rgba(14,14,16,.34);
-    border: 1px solid rgba(255,255,255,.3);
-    border-radius: 2px;
-    padding: .55em .95em;
-    cursor: pointer;
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
-    transition: color .2s ease, border-color .2s ease, background .2s ease;
-  }
-  #admire:hover, #admire:focus-visible, #motion:hover, #motion:focus-visible, #admire-sound:hover, #admire-sound:focus-visible {
-    color: #fff;
-    border-color: rgba(255,255,255,.8);
-    background: rgba(40,40,44,.55);
-    outline: none;
-  }
-  #admire-sound[hidden] { display: none; }
-  body.immersive { overflow: hidden; user-select: none; -webkit-user-select: none; }
-
-  #hint {
-    position: absolute;
-    left: 0; right: 0; bottom: max(6.6rem, calc(env(safe-area-inset-bottom) + 6.6rem));
-    text-align: center;
-    font-size: clamp(.56rem, 1.5vw, .74rem);
-    letter-spacing: .34em;
-    text-indent: .34em;
-    color: rgba(255,255,255,.4);
-    pointer-events: none;
-    z-index: 3;
-    transition: opacity 1.2s ease;
-  }
-  #hint.dim { opacity: 0; }
-  body.immersive #hint {
-    width: fit-content;
-    max-width: calc(100% - 2rem);
-    margin: 0 auto;
-    padding: .75em 1.1em;
-    color: rgba(255,255,255,.85);
-    background: rgba(5,5,8,.72);
-    border: 1px solid rgba(255,255,255,.14);
-    border-radius: 4px;
-    text-shadow: 0 1px 4px #000;
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-  }
-
-  #scroll-cue {
-    position: absolute; left: 50%; bottom: 2.2rem; transform: translateX(-50%);
-    width: 3.4rem; height: 3.4rem; display: grid; place-items: center;
-    font-size: 1.8rem; line-height: 1; text-decoration: none;
-    color: #fff; background: rgba(8,8,10,.55);
-    border: 2px solid rgba(255,255,255,.95); border-radius: 8px;
-    z-index: 4; box-shadow: 0 0 26px rgba(0,0,0,.7), 0 0 44px rgba(255,255,255,.25);
-    transition: background .2s ease, border-color .2s ease, color .2s ease;
-    animation: bob 2.2s ease-in-out infinite;
-  }
-  #scroll-cue:hover, #scroll-cue:focus-visible {
-    background: rgba(255,255,255,.92); border-color: #fff; color: #0b0b0d; outline: none;
-  }
-  body.scrolled #scroll-cue { opacity: 0; pointer-events: none; }
-  @keyframes bob { 0%,100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(9px); } }
-
-  /* ---- Scrolled content (styled after the main monospace site) ---- */
-  #content {
-    position: relative; z-index: 2; background: #08080a; color: #b8b8bc;
-    border-top: 1px solid rgba(255,255,255,.14);
-    scroll-margin-top: 6rem;
-  }
-  #content .wrap { max-width: 46rem; margin: 0 auto; padding: clamp(2.6rem,7vh,5rem) 1.4rem 5rem; }
-  #content h2 {
-    font-weight: 600; color: #fff; font-size: .82rem; text-transform: uppercase;
-    letter-spacing: .22em; margin: 2.8rem 0 1rem;
-  }
-  #content h2:first-child { margin-top: 0; }
-  #content p { line-height: 1.8; margin: .7rem 0; font-size: .84rem; }
-  #content a { color: #e6e6ea; text-decoration: none; border-bottom: 1px solid rgba(255,255,255,.3); }
-  #content a:hover { color: #fff; border-color: #fff; }
-  #content .start-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; }
-  #content .start-links a { display: grid; align-content: start; gap: .4rem; padding: .9rem; border: 1px solid #ffffff26; border-radius: 8px; background: #ffffff05; }
-  #content .start-links a:hover { background: #ffffff0c; border-color: #ffffff66; }
-  #content .start-links strong { font-size: .94rem; font-weight: 600; }
-  #content .start-links span { color: #b8b8bc; font-size: .8rem; line-height: 1.5; }
-  #content blockquote { border-left: 2px solid rgba(255,255,255,.4); padding-left: 1.1rem; margin: 1.7rem 0; color: #d8d8db; }
-  #content blockquote p { font-style: italic; }
-  #content .attribution { display: block; margin-top: .5rem; font-style: normal; font-size: .74rem; color: #8a8a8f; }
-  #content .about { display: flex; gap: 1.7rem; align-items: flex-start; flex-wrap: wrap; }
-  #content .about img { width: 224px; max-width: 100%; height: auto; border-radius: 8px; flex: 0 0 auto; }
-  #content .about .txt { flex: 1 1 16rem; min-width: 230px; }
-  #content .contact-links { display: flex; flex-wrap: wrap; gap: .6rem 1.1rem; margin-top: 1.2rem; }
-  #content a:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
-  #content ul { list-style: none; margin: 1rem 0; }
-  #content li { padding: .55rem 0; border-bottom: 1px dashed rgba(255,255,255,.08); font-size: .84rem; }
-  #content li .k { color: #e9e9ec; }
-  #content figure { margin: 2rem 0; }
-  #content figure img { width: 100%; display: block; border-radius: 6px; }
-  #content figcaption { font-size: .72rem; color: #7f7f83; margin-top: .6rem; letter-spacing: .06em; }
-  #content .note { margin-top: 3rem; padding-top: 1.2rem; border-top: 1px dashed rgba(255,255,255,.1); font-size: .72rem; color: #707074; letter-spacing: .08em; }
-  body.immersive #content { display: none; }
-
-  /* single-column live widgets */
-  #content .widgets { display: grid; grid-template-columns: 1fr; gap: 1rem; margin: 1.2rem 0 0; }
-  #content .widget { border: 1px solid rgba(255,255,255,.09); border-radius: 10px; padding: 1.1rem 1.2rem; background: rgba(255,255,255,.02); }
-  #content .widget h3 { font-size: .66rem; text-transform: uppercase; letter-spacing: .2em; color: #8a8a8f; margin: 0 0 .8rem; font-weight: 600; }
-  #content .widget img { width: 100%; border-radius: 6px; margin-bottom: .7rem; }
-  #content .widget p { margin: .3rem 0; }
-  #content .loading { color: #78787c; }
-  #content .apod-title, #content .launch-name { color: #fff; }
-  #content .apod-desc, #content .launch-provider, #content .launch-pad, #content .iss-stats, #content .iss-updated { color: #aaaaae; font-size: .8rem; }
-  #content .commit-list { list-style: none; margin: 0; padding: 0; }
-  #content .commit-item { padding: .5rem 0; border-bottom: 1px dashed rgba(255,255,255,.08); }
-  #content .commit-message a { color: #e6e6ea; }
-  #content .commit-meta { font-size: .72rem; color: #8a8a8f; margin-top: .2rem; }
-  #content .iss-coords { display: flex; gap: 1.8rem; margin-bottom: .6rem; }
-  #content .iss-label { display: block; font-size: .6rem; letter-spacing: .2em; text-transform: uppercase; color: #8a8a8f; }
-  #content .iss-value { font-size: 1.15rem; color: #fff; }
-  #content .launch-countdown { font-size: 1.5rem; color: #e6e6ea; margin-top: .4rem; }
-  #content .launch-countdown-label { font-size: .64rem; letter-spacing: .2em; text-transform: uppercase; color: #8a8a8f; }
-
-  #fallback {
-    position: absolute; inset: 5rem 0 auto; min-height: 70vh; display: none; place-items: center; z-index: 3;
-    background: #000; color: #e9e9ec; text-align: center; padding: 2rem;
-    font-size: .9rem; line-height: 1.7; letter-spacing: .08em;
-  }
-  #fallback b { color: #fff; }
-  #content .commit-counts { color: #8a8a8f; font-size: .72rem; letter-spacing: .04em; margin: 0 0 .6rem; }
-  #content .apod-desc.clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  #content .apod-toggle { margin-top: .4rem; background: none; border: 1px solid rgba(255,255,255,.35); color: #e6e6ea; font: inherit; font-size: .72rem; letter-spacing: .1em; padding: .35em .7em; border-radius: 6px; cursor: pointer; }
-  #content .apod-toggle:hover { color: #fff; border-color: #fff; }
-
-  /* ---- mobile / narrow screens ---- */
-  @media (max-width: 680px), (max-height: 560px) {
-    #hero {
-      --hero-x: 50%;
-      --hero-y: 42%;
-      --hero-distance: 18.5;
-      --hero-title-size: clamp(1.7rem, 7.5vw, 2.6rem);
-      --hero-title-width: calc(100% - 2rem);
-    }
-    #welcome h1 { white-space: normal; text-wrap: balance; }
-
-    #hint { bottom: auto; top: max(6.2rem, calc(env(safe-area-inset-top) + 6.2rem)); font-size: .56rem; letter-spacing: .2em; text-indent: .2em; }
-
-    #content .wrap { padding: clamp(2rem, 6vh, 3rem) 1.1rem 4rem; }
-    #content .about { gap: 1.2rem; }
-    #content .about img { width: 180px; }
-    #content .about .txt { min-width: 100%; }
-    #content .iss-coords { gap: 1.2rem; }
-    #content .widget { padding: 1rem; }
-  }
-  @media (prefers-reduced-motion: reduce) { #scroll-cue { animation: none; } }
-  @media (max-width: 520px) { #content .start-links { grid-template-columns: 1fr; } }
-  @media (pointer: coarse) {
-    #admire, #motion, #admire-sound { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
-    #hint { top: max(7.2rem, calc(env(safe-area-inset-top) + 7.2rem)); bottom: auto; }
-  }
-
-  @media (max-height: 560px) and (orientation: landscape) {
-    #hero {
-      --hero-y: 45%;
-      --hero-distance: 11.5;
-      --hero-title-size: clamp(1.5rem, min(5vw, 9vh), 2.4rem);
-    }
-  }
-</style>
+<link rel="stylesheet" href="home.css" />
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to content</a>
-<canvas id="gl" aria-hidden="true"></canvas>
 
-<section id="hero">
+<section id="hero" aria-labelledby="home-title">
+  <picture class="hero-plate" aria-hidden="true">
+    <source media="(max-aspect-ratio: 1/1)" srcset="public/black-hole-portrait.webp" />
+    <img src="public/black-hole-wide.webp" alt="" fetchpriority="high" />
+  </picture>
+  <canvas id="gl" aria-hidden="true"></canvas>
   <nav id="site-nav" aria-label="Site navigation">
     <a href="./" aria-current="page">Home</a>
     <a href="projects/">Projects</a>
@@ -287,21 +39,20 @@
   </nav>
 
   <div id="welcome">
-    <div class="inner">
-      <h1>The Home of T&#8209;Lind</h1>
-    </div>
+    <h1 id="home-title">Tiernan<br />Lindauer<span aria-hidden="true">.</span></h1>
     <p class="hero-summary">Software, AI research, and experiments in physics.</p>
+    <a id="scroll-cue" href="#content">Explore my work <span aria-hidden="true">↓</span></a>
   </div>
 
-  <div id="ui">
-    <button id="admire" type="button" aria-pressed="false">&#9673; ADMIRE</button>
-    <button id="motion" type="button" aria-label="Pause black hole animation">&#10074;&#10074; PAUSE</button>
-    <button id="admire-sound" type="button" aria-pressed="false" aria-label="Mute admire music" hidden>SOUND ON</button>
+  <div class="scene-bar">
+    <p class="scene-caption">Schwarzschild black hole <span id="scene-state">Still view</span></p>
+    <div id="ui" hidden>
+      <button id="admire" type="button" aria-pressed="false">◎ Admire</button>
+      <button id="motion" type="button">Play</button>
+      <button id="admire-sound" type="button" aria-pressed="false" aria-label="Mute admire music" hidden>Sound on</button>
+    </div>
   </div>
-
-  <div id="hint">CLICK &#9673; ADMIRE TO EXPLORE</div>
-
-  <a id="scroll-cue" href="#content" aria-label="Scroll to content">&#8595;</a>
+  <p id="hint" hidden></p>
 </section>
 
 <main id="content" tabindex="-1">
@@ -317,10 +68,9 @@
 
     <h2>About</h2>
     <div class="about">
-      <img src="public/pfp_21.png" alt="Tiernan Lindauer" width="836" height="836" loading="lazy" decoding="async" />
+      <img src="public/profile-home.webp" alt="Tiernan Lindauer" width="480" height="480" loading="lazy" decoding="async" />
       <div class="txt">
-        <p>&gt; Well hi there!</p>
-        <p>Welcome to my corner of the internet: software, research, and a few experiments in physics. The black hole above is rendered in real time &mdash; click Admire to orbit it, with a little music for the journey.</p>
+        <p>Welcome to my corner of the internet. The black hole above traces light through curved spacetime. Select Admire to orbit it, with a little music for the journey.</p>
         <p>I'm <strong>Tiernan Lindauer</strong> &mdash; I build things and write about them. In 2024 I founded <a href="[removed]/">[removed]</a>, an ed-tech startup that built a dual-AI learning platform (<em>Gyro</em> for students, <em>CA</em> for teachers).</p>
         <p>In 2026, I co-founded <a href="https://getlobe.com/" target="_blank" rel="noopener">Lobe</a>, a connected AI platform for senior living. It helps communities answer families across phone, text, and web, book visits, and carry conversation context into team follow-up.</p>
         <p>Start with <a href="motivation/">Why I Choose Hard Problems</a>, then <a href="projects/">Projects</a> and <a href="research/">Research</a>.</p>
@@ -335,8 +85,6 @@
     <h2>Selected Work</h2>
     <ul>
       <li><a href="https://getlobe.com/" target="_blank" rel="noopener">Lobe</a> &mdash; connected AI platform for senior living; co-founded in 2026.</li>
-    </ul>
-    <ul>
       <li><a href="photolib/">Photolib</a> &mdash; a private, local photo library with natural-language and face search.</li>
       <li><a href="accessor/">Accessor</a> &mdash; a local voice gateway for coding agents.</li>
       <li><a href="satellite-sim/">SatelliteSim.jl</a> &mdash; launch, orbit, and lunar missions, built in Julia.</li>
@@ -370,18 +118,9 @@
   </div>
 </main>
 
-<div id="fallback">
-  <div>
-    <b>This black hole needs WebGL&nbsp;2.</b><br />
-    Your browser or GPU did not provide a WebGL&nbsp;2 context.<br />
-    Try a recent desktop Chrome / Firefox / Safari.
-    <br /><a href="#content" style="color: inherit">Continue to the site &darr;</a>
-  </div>
-</div>
-
-<script src="blackhole.js"></script>
-<script src="admire-audio.js"></script>
-<script src="bh-home.js"></script>
-<script src="bh-nav.js"></script>
+<script src="admire-audio.js" defer></script>
+<script src="bh-nav.js" defer></script>
+<script src="blackhole.js" defer></script>
+<script src="bh-home.js" defer></script>
 </body>
 </html>
