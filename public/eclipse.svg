@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 256">
+ <defs>
+  <radialGradient id="sky"><stop stop-color="#b54727"/><stop offset=".5" stop-color="#44242b"/><stop offset="1" stop-color="#101218"/></radialGradient>
+  <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffcc94"/><stop offset="1" stop-color="#ff5424"/></linearGradient>
+  <pattern id="stars" width="153" height="89" patternUnits="userSpaceOnUse">
+   <path stroke="#c7b9ba" stroke-width="2" stroke-linecap="round" d="M54 61h.1M17 8h.1M118 51h.1M82 31h.1"/>
+  </pattern>
+  <pattern id="waves" width="12" height="7" patternUnits="userSpaceOnUse"><path stroke="#101218" stroke-width="3" d="M0 1H12"/></pattern>
+ </defs>
+ <path fill="url(#sky)" d="M0 0H480V256H0Z"/>
+ <path fill="url(#stars)" d="M0 0H480V210H0Z"/>
+ <circle cx="240" cy="125" r="78" fill="url(#sun)"/>
+ <path fill="#211923" d="M163 136a78 78 0 0 1 154-21A94 94 0 0 0 163 136"/>
+ <path fill="url(#waves)" d="M162 129H318V205H162Z"/>
+ <path stroke="#ffa373" stroke-width="1.2" fill="none" d="M31 161 375 39M55 166 424 57" opacity=".5"/>
+ <path fill="#14141d" d="M0 146 68 130 161 178 190 174 241 198 356 146 421 164 480 135V256H0Z"/>
+ <g fill="none" stroke="#ff8956" stroke-width="1.6">
+  <path d="M0 214 480 187M0 219 480 192M0 142Q60 188 125 88Q221 271 344 110Q387 178 480 145"/>
+  <path stroke-width="6" d="M125 85V249M344 108V225"/>
+  <path d="M146 123V205M166 149V204M186 167V203M206 178V201M226 184V201M246 184V200M266 179V199M286 169V198M306 154V197M326 133V196"/>
+ </g>
+ <path fill="#090b10" d="M0 179 98 226 159 237 234 228 307 234 393 208 480 201V256H0Z"/>
+</svg>

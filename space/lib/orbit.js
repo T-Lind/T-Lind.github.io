@@ -62,6 +62,15 @@
         return { sets, errors };
     }
 
+    // Linked records can omit the same drag terms as pasted JSON. Keep the
+    // original source intact so sharing a link preserves the user's elements.
+    function withOmmDefaults(record) {
+        return {
+            EPHEMERIS_TYPE: 0, CLASSIFICATION_TYPE: 'U', ELEMENT_SET_NO: 999,
+            BSTAR: 0, MEAN_MOTION_DOT: 0, MEAN_MOTION_DDOT: 0, ...record
+        };
+    }
+
     /** Parse OMM records in JSON (CelesTrak or Space-Track FORMAT=json). */
     function parseOMM(text) {
         let doc;
@@ -71,7 +80,7 @@
         records.forEach((r, k) => {
             try {
                 if (r.MEAN_MOTION == null || r.EPOCH == null) throw new Error('missing EPOCH or MEAN_MOTION');
-                const omm = Object.assign({ EPHEMERIS_TYPE: 0, CLASSIFICATION_TYPE: 'U', ELEMENT_SET_NO: 999, BSTAR: 0, MEAN_MOTION_DOT: 0, MEAN_MOTION_DDOT: 0 }, r);
+                const omm = withOmmDefaults(r);
                 for (const key of ['MEAN_MOTION', 'ECCENTRICITY', 'INCLINATION', 'RA_OF_ASC_NODE', 'ARG_OF_PERICENTER', 'MEAN_ANOMALY', 'BSTAR', 'MEAN_MOTION_DOT', 'MEAN_MOTION_DDOT', 'NORAD_CAT_ID']) if (omm[key] != null) omm[key] = +omm[key];
                 const satrec = checkRecord(sat.json2satrec(omm));
                 if (satrec.error) throw new Error('SGP4 initialisation error ' + satrec.error);
@@ -203,7 +212,7 @@
             return s;
         }
         if (src.kind === 'omm') {
-            const s = checkRecord(sat.json2satrec(src.omm));
+            const s = checkRecord(sat.json2satrec(withOmmDefaults(src.omm)));
             if (s.error) throw new Error('SGP4 could not initialise this OMM (error ' + s.error + ').');
             return s;
         }

@@ -7,14 +7,15 @@
 :root {
     --text-color: #c9c9cc;
     --text-color-alt: #8a8a8f;
-    --background-color: #070708;
+    --background-color: #090a0d;
     --background-color-alt: #101012;
-    --bh-accent: #e6ae7d;
+    --bh-accent: var(--flight-orange);
     --bh-mono: var(--site-mono);
 }
 
 html {
-    background-color: #070708;
+    background-color: #090a0d;
+    font-size: 16px;
     color: var(--text-color);
     scroll-behavior: smooth;
 }
@@ -26,80 +27,31 @@ html {
 body {
     position: relative;
     z-index: 0;
-    font-family: var(--bh-mono);
-    padding-top: calc(var(--line-height) + 3.4rem) !important;
+    font: 420 1rem/1.65 var(--site-sans);
+    padding-top: calc(var(--site-nav-height, 4rem) + clamp(2.2rem, 5vw, 5rem)) !important;
+    min-height: 100svh;
 }
 
-/* ---------- starfield + nebula (behind everything) ---------- */
+body:has(.site-layout) { padding-bottom: 5rem; }
+
+/* Fade the simulated sky into the reading surface. */
 body::before {
     content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -2;
     pointer-events: none;
-    background-repeat: no-repeat;
-    background-attachment: fixed;
-    background-image:
-        radial-gradient(70% 55% at 84% 6%, rgba(255, 255, 255, .07), transparent 62%),
-        radial-gradient(62% 52% at 6% 90%, rgba(200, 200, 210, .06), transparent 62%),
-        radial-gradient(42% 36% at 32% 22%, rgba(255, 255, 255, .035), transparent 60%),
-        radial-gradient(1.3px 1.3px at 12% 18%, #ffffff, transparent),
-        radial-gradient(1px 1px at 27% 42%, rgba(255,255,255,.9), transparent),
-        radial-gradient(1.1px 1.1px at 38% 9%, #fff, transparent),
-        radial-gradient(1px 1px at 44% 66%, rgba(255,255,255,.8), transparent),
-        radial-gradient(1.4px 1.4px at 52% 24%, #fff, transparent),
-        radial-gradient(1px 1px at 58% 78%, rgba(255,255,255,.85), transparent),
-        radial-gradient(1px 1px at 63% 38%, #fff, transparent),
-        radial-gradient(1.2px 1.2px at 69% 12%, rgba(255,255,255,.9), transparent),
-        radial-gradient(1px 1px at 74% 58%, #fff, transparent),
-        radial-gradient(1px 1px at 81% 33%, rgba(255,255,255,.8), transparent),
-        radial-gradient(1.3px 1.3px at 88% 71%, #fff, transparent),
-        radial-gradient(1px 1px at 93% 46%, rgba(255,255,255,.85), transparent),
-        radial-gradient(1px 1px at 7% 55%, #fff, transparent),
-        radial-gradient(1.1px 1.1px at 18% 73%, rgba(255,255,255,.8), transparent),
-        radial-gradient(1px 1px at 33% 88%, #fff, transparent),
-        radial-gradient(1.2px 1.2px at 47% 49%, rgba(255,255,255,.85), transparent),
-        radial-gradient(1px 1px at 61% 94%, #fff, transparent),
-        radial-gradient(1px 1px at 79% 90%, rgba(255,255,255,.8), transparent),
-        radial-gradient(1.1px 1.1px at 96% 22%, #fff, transparent),
-        radial-gradient(1px 1px at 22% 6%, #fff, transparent),
-        radial-gradient(1px 1px at 41% 31%, rgba(255,255,255,.75), transparent),
-        radial-gradient(1px 1px at 67% 68%, #fff, transparent),
-        radial-gradient(1px 1px at 86% 18%, rgba(255,255,255,.8), transparent);
-}
-
-/* ---------- the hero itself: a real render of the homepage black hole ---------- */
-body::after {
-    content: "";
-    position: fixed;
-    top: -16vmin;
-    right: -20vmin;
-    width: min(112vmin, 1150px);
-    height: min(112vmin, 1150px);
+    position: absolute;
     z-index: -1;
-    pointer-events: none;
-    background: url("public/black-hole-detail.webp") center / contain no-repeat;
-    mix-blend-mode: screen;
+    inset: 0 0 auto;
+    height: clamp(27rem, 50vw, 55rem);
+    background: linear-gradient(90deg, #090a0d9c, #090a0d36),
+        url(public/black-hole-wide.webp) 20% 52% / cover;
     opacity: .32;
-    -webkit-mask-image: radial-gradient(closest-side, #000 48%, transparent 90%);
-    mask-image: radial-gradient(closest-side, #000 48%, transparent 90%);
-    transform: translateZ(0);
-}
-
-@media (max-width: 720px) {
-    body::after {
-        top: -8vmin;
-        right: -34vmin;
-        width: 132vmin;
-        height: 132vmin;
-        opacity: .25;
-    }
+    mask-image: linear-gradient(black 5%, transparent 97%);
 }
 
 /* old left sidebar retired in favour of the top-right nav */
 .site-sidebar { display: none !important; }
 .site-layout { max-width: none !important; justify-content: center; gap: 0 !important; }
-.main-content { max-width: min(78ch, 100%); margin: 0 auto; }
+.main-content { width: 100%; max-width: 49rem; margin: 0 auto; overflow-wrap: anywhere; }
 
 /* index.css applies `* + * { margin-top: var(--line-height) }` for vertical
    rhythm. Inside flex/grid containers that margin is unwanted: it stretches
@@ -107,6 +59,7 @@ body::after {
    for the containers we control; gaps handle the spacing instead. */
 .site-layout > *,
 .chips > *,
+.projects-container > *,
 .project-tags > *,
 .project-card > *,
 .project-card-noimg > *,
@@ -130,18 +83,18 @@ body::after {
 .main-content li,
 .main-content dd,
 .main-content dt {
-    font-family: var(--bh-mono);
-    font-size: .95rem;
-    line-height: 1.8;
+    hyphens: manual;
+    font-size: 1.05rem;
+    line-height: 1.75;
     color: #c6c6c9;
 }
 .main-content strong { color: #fff; font-weight: 650; }
 .main-content em { color: #e0e0e2; }
 
 h1, h2, h3, h4, h5, h6 {
-    font-family: var(--bh-mono);
-    font-weight: 650;
-    letter-spacing: -.01em;
+    font-family: var(--site-sans);
+    font-weight: 600;
+    letter-spacing: -.035em;
     color: #fff;
 }
 
@@ -169,7 +122,8 @@ a:link, a:visited {
     text-decoration: none;
     border-bottom: 1px solid rgba(255, 255, 255, .28);
 }
-a:hover { color: #fff; border-color: #fff; }
+a:hover { color: var(--bh-accent); border-color: currentColor; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--bh-accent); outline-offset: 4px; }
 
 blockquote {
     position: relative;
@@ -225,7 +179,6 @@ figcaption { font-size: .78rem; color: var(--text-color-alt); margin-top: .6rem;
     position: relative;
     margin: 0 0 3rem;
     padding: 1.5rem 0 0;
-    border-top: 1px solid rgba(255, 255, 255, .16);
 }
 .page-head::before {
     content: "";
@@ -237,9 +190,9 @@ figcaption { font-size: .78rem; color: var(--text-color-alt); margin-top: .6rem;
     background: var(--bh-accent);
 }
 .page-head-title {
-    font-size: clamp(2.1rem, 5vw, 3.6rem);
+    font-size: clamp(2.6rem, 5vw, 4.6rem);
     line-height: 1.02;
-    letter-spacing: -.065em;
+    letter-spacing: -.055em;
     margin: 0;
     text-transform: none;
     color: #fff;
@@ -254,21 +207,20 @@ figcaption { font-size: .78rem; color: var(--text-color-alt); margin-top: .6rem;
 .page-head-meta {
     display: flex;
     flex-wrap: wrap;
-    gap: .5rem;
-    margin-top: 1.9rem;
+    gap: .4rem 1.4rem;
+    font-family: var(--bh-mono);
+    margin-top: 1.35rem;
 }
 .page-head-meta-item {
     display: inline-flex;
     align-items: baseline;
     gap: .5rem;
-    padding: .5em .8em;
-    border: 1px solid rgba(255, 255, 255, .14);
 }
 .page-head-meta-label {
     font-size: .58rem;
     text-transform: uppercase;
     letter-spacing: .18em;
-    color: #7a7a7e;
+    color: #a6a7ad;
     font-weight: 600;
 }
 .page-head-meta-value {
@@ -291,8 +243,9 @@ figcaption { font-size: .78rem; color: var(--text-color-alt); margin-top: .6rem;
 
 /* small screens */
 @media (max-width: 520px) {
-    .page-head-title { font-size: 1.9rem; }
-    .page-head-meta { gap: .4rem; }
+    .page-head-title { font-size: 2.55rem; }
+    .page-head-meta { gap: .2rem .9rem; }
+    .page-head-meta-item { flex-wrap: wrap; }
 }
 
 /* ---------- project cards: never inherit the link colour ---------- */
@@ -315,7 +268,7 @@ figcaption { font-size: .78rem; color: var(--text-color-alt); margin-top: .6rem;
 .project-card-noimg,
 .project-card-noimg-tall {
     border-color: rgba(255, 255, 255, .12) !important;
-    background: rgba(255, 255, 255, .025);
+    background: #101216eb;
     box-shadow: none;
 }
 .project-card:hover,
@@ -327,7 +280,7 @@ figcaption { font-size: .78rem; color: var(--text-color-alt); margin-top: .6rem;
 /* Cards grow with their content; screenshots keep a useful, consistent crop. */
 .project-index { width: 100%; max-width: 72rem; }
 .project-index .projects-container:not(.project-sections) {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
 }
 .project-index .project-card { justify-content: flex-start; }
 .project-index .project-card .project-tags { margin-top: auto; padding-top: .65rem; }
@@ -345,15 +298,27 @@ figcaption { font-size: .78rem; color: var(--text-color-alt); margin-top: .6rem;
     .project-card:hover, .project-card-noimg:hover, .project-card-noimg-tall:hover { transform: none; }
 }
 
-/* ---------- interactive cosmic objects (bh-cosmos.js) ---------- */
-canvas[data-cosmos] {
-    position: absolute;
-    top: -8vmin;
-    right: -9vmin;
-    width: min(64vmin, 700px);
-    height: min(64vmin, 700px);
-    z-index: 0;
-    pointer-events: none;
+/* Project gallery */
+.project-index .project-title { font-size: 1.37rem; line-height: 1.25; }
+.project-index .projects-container a:hover { border-color: var(--bh-accent) !important; }
+.project-index .projects-container a:hover .project-title { color: var(--bh-accent); }
+.project-index .project-sections .project-title::after { content: "↗"; color: var(--bh-accent); float: right; }
+.project-index .project-sections a { justify-content: start; gap: .4rem; }
+#gallery > :first-child { grid-column: 1 / -1; gap: .35rem; }
+#gallery > [hidden] { display: none; }
+.project-filters:not([hidden]) { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.project-filters > * { margin: 0; }
+.project-filters button {
+    font: 520 .9rem var(--site-sans); color: #dbdce2; height: auto; min-height: 44px;
+    padding: .5rem 1rem; text-transform: none; border-radius: 3rem;
+    background: #12141a; border: 1px solid #ffffff2b;
+}
+.project-filters button:hover { border-color: var(--bh-accent); }
+.project-filters button[aria-pressed="true"] { color: #111; background: var(--bh-accent); }
+.project-filters output { margin-left: auto; font: .76rem var(--bh-mono); color: #b0b1b7; }
+@media (max-width: 680px) {
+    .project-filters button { padding-inline: .8rem; }
+    .project-filters output { margin: 0 .25rem; }
 }
 
 /* ---------- resume (profile) ---------- */
@@ -361,8 +326,7 @@ canvas[data-cosmos] {
 .resume > h2 { margin-top: 0; }
 
 .resume-section {
-    font-size: .72rem;
-    font-weight: 650;
+    font: 530 .76rem var(--bh-mono);
     text-transform: uppercase;
     letter-spacing: .22em;
     color: #dcdce0;
@@ -398,8 +362,8 @@ canvas[data-cosmos] {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #e9e9ec;
-    box-shadow: 0 0 0 3px rgba(255, 255, 255, .1), 0 0 12px rgba(255, 255, 255, .5);
+    background: var(--bh-accent);
+    box-shadow: 0 0 0 4px #ff78471a;
 }
 .timeline-head {
     display: flex;

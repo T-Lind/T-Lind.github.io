@@ -8,3 +8,15 @@
 :root {
   --site-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
 }
+@font-face {
+  font-family: "Geist";
+  src: url("app/fonts/GeistVF.woff") format("woff");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --site-sans: "Geist", system-ui, sans-serif;
+  --flight-orange: #ff7847;
+  --gutter: max(6vw, calc((100% - 86rem) / 2), env(safe-area-inset-left), env(safe-area-inset-right));
+}

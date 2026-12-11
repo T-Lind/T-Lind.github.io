@@ -238,8 +238,14 @@ float pnoise(float a, float N, uint seed){
 /* Thin rings of gas, each orbiting rigidly at its own Keplerian rate, so the
    pattern shears realistically (inner rings overtake outer ones) without the
    texture winding up into noise over time. */
-#define BAND 0.27
+#define BAND 0.14
 float diskTexture(float r, float az, out float knot){
+  // Small ripples corrugate the lanes without opening seams at the azimuth wrap.
+  float phase = az + uTime * 0.055;
+  float ripple = 0.042 * sin(phase * 5.0 + r * 3.0)
+               + 0.012 * sin(phase * 19.0 + r * 7.0)
+               + 0.003 * cos(phase * 67.0 + r * 17.0);
+  r += ripple;
   float x = (r - R_IN) / BAND - 0.5;
   float jn = floor(x + 0.5);
   float acc = 0.0, wsum = 0.0;
@@ -264,9 +270,8 @@ float diskTexture(float r, float az, out float knot){
   float dr = (r - rk) / 0.36;
   knot = exp(-dr * dr - (1.0 - cos(a)) * 13.0);
   // Corrugated filaments follow the gas. Broad arcs interrupt the fine circular lanes.
-  float phase = r * 19.0 + 2.4 * sin(az * 3.0 + r - 0.13 * uTime);
-  float filament = 0.5 + 0.5 * cos(phase);
-  return acc / max(wsum, 1e-3) * (0.80 + 0.40 * filament) + 0.80 * knot;
+  float filaments = sin(r * 89.0 + phase * 3.0) + 0.65 * sin(r * 153.0 - phase * 7.0);
+  return acc / max(wsum, 1e-3) * (1.0 + 0.24 * filaments) + 0.65 * knot;
 }
 
 /* Emission and opacity where a ray pierces the disk.
@@ -282,12 +287,12 @@ vec4 shadeDisk(vec3 p, float r, float lambdaY){
   float edgeOut = 1.0 - smoothstep(R_OUT - 3.5, R_OUT, r);
   float rim = exp(-((r - R_IN) / 1.3) * ((r - R_IN) / 1.3));
   float prof = edgeIn * edgeOut * (0.55 + 0.80 * pow(R_IN / r, 1.3) + 0.55 * rim);
-  float dens = prof * (0.22 + 1.15 * tex);
+  float dens = prof * (0.08 + tex * tex) * exp(-0.54 * (r - R_IN));
 
   float g = sqrt(1.0 - 1.5 / r) / (1.0 + omega(r) * lambdaY) / uCamLapse;
   g = clamp(g, 0.15, 4.0);
-  float T = 6600.0 * pow(R_IN / r, 0.95) * (0.89 + 0.18 * tex + 0.22 * knot);
-  vec3 col = blackbody(T * g);
+  float T = 4700.0 * pow(R_IN / r, 1.2) * (0.93 + 0.1 * tex + 0.12 * knot);
+  vec3 col = blackbody(T * g) * vec3(1.0, 0.48, 0.38);
   float beam = pow(g, uBeam);
 
   float alpha = clamp(dens * 0.26, 0.0, 0.85);
@@ -392,7 +397,7 @@ vec3 stars(vec3 d, vec3 dx, vec3 dy){
   vec2 dux = (qx.xy * q.z - q.xy * qx.z) / (q.z * q.z);
   vec2 duy = (qy.xy * q.z - q.xy * qy.z) / (q.z * q.z);
   return starLayer(uv, dux, duy, face, 150.0, 0.55, 0.020, 0u)
-       + starLayer(uv, dux, duy, face, 38.0, 0.45, 0.060, 1u);
+       + starLayer(uv, dux, duy, face, 60.0, 0.32, 0.036, 1u);
 }
 
 void main(){
@@ -405,7 +410,7 @@ void main(){
   vec3 col = h.col;
   float skyVis = h.trans * h.esc;
   if (skyVis > 0.004){   // skip the sky inside the shadow and behind thick disk
-    vec3 sky = textureGrad(uSky, h.dir, dirDx, dirDy).rgb * 0.125 + stars(h.dir, dirDx, dirDy);
+    vec3 sky = textureGrad(uSky, h.dir, dirDx, dirDy).rgb * 0.022 + stars(h.dir, dirDx, dirDy) * .55;
     col += skyVis * sky;
   }
 
@@ -414,7 +419,7 @@ void main(){
   float ringW = max(0.012, bw * 0.75);
   float ringD = (h.b - BC) / ringW;
   float ring = exp(-ringD * ringD) * (0.012 / ringW);
-  col += vec3(1.0, 0.82, 0.59) * ring * 0.55 * uDiskBright;
+  col += vec3(1.0, 0.44, 0.15) * ring * 0.85 * uDiskBright;
 
   // Half floats overflow above 65504; one Inf would smear through the bloom.
   fragColor = vec4(min(col, vec3(2000.0)) * uOutScale, 1.0);
@@ -690,7 +695,7 @@ void main(){
   /* ================================================================
    * Camera state + interaction
    * ================================================================ */
-  const PRESET = { az: 0.55, el: 0.16, dist: 19, offX: 0.48, offY: 0.08 };
+  const PRESET = { az: 0.55, el: 0.072, dist: 25, offX: 0.44, offY: 0 };
   const state = {
     az: PRESET.az, el: PRESET.el, dist: PRESET.dist,
     tAz: PRESET.az, tEl: PRESET.el, tDist: PRESET.dist,
@@ -699,6 +704,7 @@ void main(){
   };
   const MIN_DIST = 9.0, MAX_DIST = 26.0;
   let immersive = false;
+  const portrait = window.matchMedia("(max-aspect-ratio: 11/10)");
   let motionPaused = reducedMotion.matches || saveData;
   let simulationTime = 0;
   let heroVisible = false;
@@ -805,7 +811,7 @@ void main(){
    * ================================================================ */
   const DPR_CAP = Math.min(window.devicePixelRatio || 1, 2);
   const MIN_BUDGET = 90000;
-  let budget = smallDevice ? 180000 : 360000;
+  let budget = smallDevice ? 320000 : 900000;
   let ceiling = Infinity;
   let ceilingSince = 0;
   let winFrames = 0, winTime = 0, fastWindows = 0, skipWindow = true;
@@ -863,7 +869,7 @@ void main(){
    * UI wiring
    * ================================================================ */
   function updateMotion() {
-    motionBtn.textContent = motionPaused ? "Play" : "Pause";
+    motionBtn.dataset.playing = String(!motionPaused);
     motionBtn.setAttribute("aria-label", motionPaused ? "Play black hole animation" : "Pause black hole animation");
     caption.textContent = ready ? (motionPaused ? "Paused" : "Live view") : starting ? "Starting…" : "Still view";
     requestFrame();
@@ -890,7 +896,7 @@ void main(){
     skipWindow = true;
     document.body.classList.toggle("immersive", on);
     if (on) window.scrollTo(0, 0);
-    admireBtn.textContent = on ? "× Exit" : "◎ Admire";
+    admireBtn.querySelector("span").textContent = on ? "Exit" : "Admire";
     admireBtn.setAttribute("aria-pressed", String(on));
     document.dispatchEvent(new CustomEvent("admirechange", { detail: { active: on } }));
     state.tAz = PRESET.az; state.tEl = PRESET.el;
@@ -1001,10 +1007,17 @@ void main(){
     const ce = Math.cos(state.el), se = Math.sin(state.el);
     const e1 = [ce * Math.sin(state.az), se, ce * Math.cos(state.az)];
     const fwd = [-e1[0], -e1[1], -e1[2]];
-    const right = norm(cross(fwd, [0, 1, 0]));
+    const horizontal = norm(cross(fwd, [0, 1, 0]));
+    const vertical = cross(horizontal, fwd);
+    const roll = 0.25;
+    const right = horizontal.map((x, i) => x * Math.cos(roll) - vertical[i] * Math.sin(roll));
     const up = cross(right, fwd);
-    const portraitScale = Math.max(1.0, cssH / cssW * 0.8);
-    const tanHalf = Math.tan(23.5 * Math.PI / 360) * portraitScale;
+    const portraitScale = Math.max(1.0, cssH / cssW * 0.91);
+    // Leave room for the title in portrait and on narrow laptops.
+    const scale = immersive ? portraitScale : portrait.matches
+      ? Math.max(1.85, cssH / cssW)
+      : Math.max(1, 1.48 * cssH / cssW);
+    const tanHalf = Math.tan(26.0 * Math.PI / 360) * scale;
 
     /* scene */
     const S = R.scene;
@@ -1020,7 +1033,7 @@ void main(){
     gl.uniform1f(S.u.uCamLapse, Math.sqrt(1 - 1 / state.dist));
     gl.uniform1f(S.u.uTime, simulationTime * 3.6);
     gl.uniform1f(S.u.uBeam, 2.4);
-    gl.uniform1f(S.u.uDiskBright, 1.05);
+    gl.uniform1f(S.u.uDiskBright, 2.75);
     gl.uniform1f(S.u.uOutScale, R.fmt.scale);
     bindTex(0, R.lut); gl.uniform1i(S.u.uLut, 0);
     bindTex(1, R.meta); gl.uniform1i(S.u.uMeta, 1);
@@ -1059,7 +1072,7 @@ void main(){
     gl.uniform2f(C.u.uRes, W, H);
     gl.uniform1f(C.u.uInScale, 1 / R.fmt.scale);
     gl.uniform1f(C.u.uExposure, 0.8);
-    gl.uniform1f(C.u.uBloomStrength, 0.42 / D.length);
+    gl.uniform1f(C.u.uBloomStrength, 0.85 / D.length);
     gl.uniform1f(C.u.uGrain, 0.008);
     gl.uniform1f(C.u.uVignette, 0.85);
     draw(null, W, H);

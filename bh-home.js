@@ -19,14 +19,16 @@
     function cache(key, ttlMs, loader, render) {
         var c = null;
         try { c = JSON.parse(localStorage.getItem(key)); } catch (e) {}
-        if (c && Date.now() - c.ts < ttlMs) { render(c.data); return; }
+        if (c && c.data && Date.now() - c.ts < ttlMs) { render(c.data); return; }
         loader(function (data) {
-            try { localStorage.setItem(key, JSON.stringify({ data: data, ts: Date.now() })); } catch (e) {}
+            if (data && data.length !== 0) {
+                try { localStorage.setItem(key, JSON.stringify({ data: data, ts: Date.now() })); } catch (e) {}
+            }
             render(data);
         });
     }
     function get(url, headers) {
-        return fetch(url, { headers: headers || {} }).then(function (r) {
+        return fetch(url, { headers: headers || {}, signal: AbortSignal.timeout?.(9000) }).then(function (r) {
             if (!r.ok) throw new Error("HTTP " + r.status);
             return r.json();
         });
@@ -50,11 +52,20 @@
         var att = document.getElementById("quote-attribution");
         if (!txt) return;
         get("quotes.json").then(function (quotes) {
-            var q = quotes[Math.floor(Math.random() * quotes.length)];
-            txt.textContent = q.text;
-            var a = "\u2014 " + q.author + (q.source ? ", " + q.source : "");
-            if (att) att.textContent = a;
-        }).catch(function () {});
+            var next = document.getElementById("new-quote");
+            var index = Math.floor(Math.random() * quotes.length);
+            function display() {
+                var q = quotes[index];
+                txt.textContent = q.text;
+                att.textContent = "— " + q.author + (q.source ? ", " + q.source : "");
+            }
+            display();
+            next.hidden = quotes.length < 2;
+            next.addEventListener("click", function () {
+                index = (index + 1 + Math.floor(Math.random() * (quotes.length - 1))) % quotes.length;
+                display();
+            });
+        }).catch(function () { txt.textContent = "Quotes are unavailable right now."; });
     });
 
     /* ---- NASA APOD ---- */
@@ -64,7 +75,7 @@
         cache("bh_apod", 3600000, function (done) {
             get("https://api.nasa.gov/planetary/apod?api_key=DEMO_KEY").then(done).catch(function () { done(null); });
         }, function (a) {
-            if (!a) { box.innerHTML = '<p class="loading">APOD unavailable right now.</p>'; return; }
+            if (!a) { box.innerHTML = '<p class="loading"><a href="https://apod.nasa.gov/apod/astropix.html">View today’s picture at NASA ↗</a></p>'; return; }
             var h = '<p class="apod-title"><strong>' + esc(a.title) + "</strong></p>";
             if (a.media_type === "image") h += '<img src="' + esc(a.url) + '" alt="' + esc(a.title) + '">';
             else if (a.media_type === "video") h += '<p><a href="' + esc(a.url) + '" target="_blank">Watch today\'s video</a></p>';
@@ -89,6 +100,7 @@
     whenNear("launch-content", function () {
         var box = document.getElementById("launch-content");
         if (!box) return;
+        var timer;
         function norm(l) {
             return {
                 name: l.name,
@@ -104,20 +116,26 @@
                     get("https://api.spacexdata.com/v4/launches/next").then(function (l) { done(norm(l)); }).catch(function () { done(null); });
                 });
         }, function (l) {
-            if (!l) { box.innerHTML = '<p class="loading">Launch data unavailable right now.</p>'; return; }
+            if (!l || !(Date.parse(l.net) > Date.now())) { box.innerHTML = '<p class="loading"><a href="https://thespacedevs.com/">Check upcoming launches at The Space Devs ↗</a></p>'; return; }
             box.innerHTML =
                 '<p class="launch-name"><strong>' + esc(l.name) + "</strong></p>" +
                 '<p class="launch-provider">' + esc(l.provider) + "</p>" +
                 '<div class="launch-countdown" id="launch-countdown" data-net="' + esc(l.net) + '"></div>' +
                 '<p class="launch-countdown-label">until launch</p>' +
                 (l.pad ? '<p class="launch-pad">' + esc(l.pad) + "</p>" : "");
-            tick(); setInterval(tick, 1000);
+            timer = setInterval(tick, 1000);
+            tick();
         });
         function tick() {
             var el = document.getElementById("launch-countdown");
             if (!el) return;
             var diff = new Date(el.getAttribute("data-net")) - Date.now();
-            if (diff <= 0) { el.textContent = "Launched!"; return; }
+            if (diff <= 0) {
+                clearInterval(timer);
+                el.textContent = "T−00:00:00";
+                box.querySelector(".launch-countdown-label").textContent = "Scheduled launch time reached";
+                return;
+            }
             var d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000);
             var m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);
             el.textContent = "T\u2212" + pad(d) + "d " + pad(h) + "h " + pad(m) + "m " + pad(s) + "s";
@@ -155,7 +173,7 @@
                 })
                 .catch(function () { done([]); });
         }, function (list) {
-            if (!list || !list.length) { box.innerHTML = '<p class="loading">No recent public commits.</p>'; return; }
+            if (!list || !list.length) { box.innerHTML = '<p class="loading"><a href="https://github.com/T-Lind">See activity on GitHub ↗</a></p>'; return; }
             var h = '<ul class="commit-list">';
             list.forEach(function (c) {
                 var msg = c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.message) + "</a>" : esc(c.message);

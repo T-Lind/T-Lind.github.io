@@ -17,7 +17,7 @@
     <aside id="sidebar-container" class="site-sidebar" aria-label="Site navigation"></aside>
     <main class="main-content project-index">
 <header class="page-head">
-    <h1 class="page-head-title">My Projects</h1>
+    <h1 class="page-head-title">Projects</h1>
     <p class="page-head-subtitle">Software, hardware, games, and research.</p>
     <div class="page-head-meta">
         <span class="page-head-meta-item"><span class="page-head-meta-label">Version</span><span class="page-head-meta-value">v0.0.9</span></span>
@@ -38,24 +38,32 @@
     </a>
 </div>
 
-<div class="projects-container">
-    <a href="https://getlobe.com/" target="_blank" rel="noopener" class="project-card-noimg">
+<div class="project-filters" role="group" aria-label="Filter projects" hidden>
+    <button type="button" value="all">All</button>
+    <button type="button" value="space">Space</button>
+    <button type="button" value="software">Software</button>
+    <button type="button" value="hardware">Hardware</button>
+    <button type="button" value="graphics">Games &amp; graphics</button>
+    <output></output>
+</div>
+<div class="projects-container" id="gallery">
+    <a href="https://getlobe.com/" target="_blank" rel="noopener" class="project-card-noimg" data-category="software">
         <div class="project-title">Lobe</div>
         <div class="project-description">Co-founder &amp; CTO. A connected AI platform for senior living, helping communities answer families, book tours, and follow up.</div>
     </a>
-    <a href="../opendraft/" class="project-card">
+    <a href="../opendraft/" class="project-card" data-category="software">
         <img src="../public/projects/opendraft-preview.jpg" alt="OpenDraft writing workshop with spotlight stories, critique credits, and writing circles" loading="lazy" class="project-image-contain">
         <div class="project-title">OpenDraft</div>
         <div class="project-description">A free, open-source writing workshop for human writing and thoughtful critique. Share drafts, annotate passages, find writing circles, and exchange feedback through a fair reading-room queue.</div>
         <div class="project-tags"><span class="project-tag" data-color="light-blue">TypeScript</span></div>
     </a>
-    <a href="../ty/" class="project-card">
+    <a href="../ty/" class="project-card" data-category="software">
         <img src="../public/projects/ty-terminal.svg" alt="ty README demo showing compact terminal tools and a formatted answer" loading="lazy" class="project-image-contain">
         <div class="project-title">ty</div>
         <div class="project-description">Tiny, at your terminal. A quiet local coding and web research agent in one Python file, with no runtime dependencies. Models run through Ollama; tools, steering, and session history stay close at hand.</div>
         <div class="project-tags"><span class="project-tag" data-color="blue">Python</span></div>
     </a>
-    <a href="../lightning-detector/" class="project-card">
+    <a href="../lightning-detector/" class="project-card" data-category="hardware">
         <img src="../public/projects/lightning-detector-assembly.png" alt="3D render of the lightning detector enclosure, sensor, ESP32, and battery" loading="lazy" class="project-image-contain">
         <div class="project-title">Lightning Detector</div>
         <div class="project-description">A battery-powered ESP32 and AS3935 observation station. Sensor interrupts wake the controller for signed Wi-Fi uploads to a private dashboard, with offline buffering and reproducible hardware build guides.</div>
@@ -65,7 +73,7 @@
             <span class="project-tag" data-color="blue">Python</span>
         </div>
     </a>
-    <a href="../photolib/" class="project-card">
+    <a href="../photolib/" class="project-card" data-category="software">
         <img src="../public/projects/photolib-library.png" alt="Photolib library view with photo thumbnails, search, and browsing controls" loading="lazy">
         <div class="project-title">Photolib</div>
         <div class="project-description">A private, local photo library for Windows. Find photos by description or person, browse dates and places, organize albums, and spot duplicates. Search runs on your computer with a bundled offline model.</div>
@@ -75,7 +83,7 @@
             <span class="project-tag" data-color="yellow">JavaScript</span>
         </div>
     </a>
-    <a href="../accessor/" class="project-card">
+    <a href="../accessor/" class="project-card" data-category="software">
         <img src="../public/projects/accessor-demo.svg" alt="Accessor mock-mode terminal demo with status, activity, and message panels" loading="lazy" class="project-image-contain">
         <div class="project-title">Accessor</div>
         <div class="project-description">A local voice gateway for coding agents. Talk to Codex, Claude Code, and other agent harnesses, with local speech recognition, spoken replies, and shared memory.</div>
@@ -83,7 +91,7 @@
             <span class="project-tag" data-color="orange">Rust</span>
         </div>
     </a>
-    <a href="../satellite-sim/" class="project-card">
+    <a href="../satellite-sim/" class="project-card" data-category="space">
         <img src="../public/projects/ss-launch.png" alt="SatelliteSim launch view showing a rocket on the launch pad beside its gantry" loading="lazy" class="project-image-contain project-image-launch">
         <div class="project-title">SatelliteSim.jl (ss.jl)</div>
         <div class="project-description">Satellite mission simulation in Julia: launch vehicles, orbital flight, lunar missions, and atmospheric reentry, with an interactive browser interface.</div>
@@ -92,31 +100,31 @@
             <span class="project-tag" data-color="yellow">JavaScript</span>
         </div>
     </a>
-    <a href="../debris/" class="project-card">
+    <a href="../debris/" class="project-card" data-category="space">
         <img src="../public/projects/debris-visualizer.jpg" alt="Globe covered in catalogued payloads, rocket bodies and debris, with filters and a time control" loading="lazy">
         <div class="project-title">Space Debris Visualizer</div>
         <div class="project-description">The public catalog of 32,000 tracked objects on a 3D globe with SGP4. Filter fragmentation clouds, plot spatial density and Gabbard diagrams, and screen your own orbit, from a TLE or elements, for debris flux and close approaches.</div>
         <div class="project-tags"><span class="project-tag" data-color="yellow">JavaScript</span><span class="project-tag" data-color="blue">Python</span></div>
     </a>
-    <a href="../van-allen/" class="project-card">
+    <a href="../van-allen/" class="project-card" data-category="space">
         <img src="../public/projects/van-allen-belts.jpg" alt="Meridional cross-section of the electron belts with ISS, GTO and GPS orbits drawn through them" loading="lazy">
         <div class="project-title">Van Allen Belt Radiation</div>
         <div class="project-description">Compare orbits from TLEs or elements against NASA AE8/AP8. Orbit-averaged spectra, mission fluence, total ionizing dose behind aluminium, SAA maps, and a belt cross-section showing where each orbit sits.</div>
         <div class="project-tags"><span class="project-tag" data-color="yellow">JavaScript</span><span class="project-tag" data-color="blue">Python</span></div>
     </a>
-    <a href="../star-tracker/" class="project-card">
+    <a href="../star-tracker/" class="project-card" data-category="space">
         <img src="../public/projects/star-tracker.jpg" alt="Simulated optical image of the sunlit Earth limb with labeled catalog star matches" loading="lazy">
         <div class="project-title">Star Tracker Simulator</div>
         <div class="project-description">Design an optical sensor for low Earth orbit, simulate detector frames with glare and glint, and recover camera attitude by matching measured stars to a catalog.</div>
         <div class="project-tags"><span class="project-tag" data-color="yellow">JavaScript</span><span class="project-tag" data-color="blue">Python</span></div>
     </a>
-    <a href="../rf-link/" class="project-card">
+    <a href="../rf-link/" class="project-card" data-category="space">
         <img src="../public/projects/rf-link.jpg" alt="Receiver display with a QPSK constellation, the received spectrum and a downlinked image with its frame status" loading="lazy">
         <div class="project-title">RF Link Simulator</div>
         <div class="project-description">Fly a satellite radio over a ground station. Predict passes and map the link-margin footprint on a globe, then send an image, telemetry or your own file through a sample-level channel with Doppler, rain and noise, and decode it with a CCSDS receiver.</div>
         <div class="project-tags"><span class="project-tag" data-color="yellow">JavaScript</span></div>
     </a>
-    <a href="../chess-3d/" class="project-card">
+    <a href="../chess-3d/" class="project-card" data-category="graphics">
         <img src="../public/projects/chess-3d-board.png" alt="Chess pieces on a three-dimensional board" loading="lazy">
         <div class="project-title">chess-3d</div>
         <div class="project-description">A true 3D chess game, allowing pieces to move in three dimensions, with toptobes.</div>
@@ -125,7 +133,7 @@
             <span class="project-tag" data-color="light-blue">TypeScript</span>
         </div>
     </a>
-    <a href="../lofall/" class="project-card">
+    <a href="../lofall/" class="project-card" data-category="graphics">
         <img src="../public/projects/tesseract_run.png" alt="Lofall’s dimensional platforming world" loading="lazy">
         <div class="project-title">Lofall</div>
         <div class="project-description">A four-dimensional browser platformer. Navigate 3D cross-sections of 4D space, rotate the w-axis to reveal hidden paths, and explore an infinite seeded universe.</div>
@@ -133,8 +141,8 @@
             <span class="project-tag" data-color="yellow">JavaScript</span>
         </div>
     </a>
-    <a href="https://mars-sim.onrender.com/" target="_blank" rel="noopener" class="project-card">
-        <img src="../public/projects/redsim.png" alt="Redsim screenshot">
+    <a href="https://mars-sim.onrender.com/" target="_blank" rel="noopener" class="project-card" data-category="space">
+        <img loading="lazy" src="../public/projects/redsim.png" alt="Redsim screenshot">
         <div class="project-title">Redsim</div>
         <div class="project-description">
             Discrete-time simulation of an early Mars outpost. Models environmental physics, life-support systems,
@@ -147,8 +155,8 @@
             <span class="project-tag" data-color="blue">Python</span>
         </div>
     </a>
-    <a href="../intellistream/index.html" class="project-card">
-        <img src="../public/projects/intellistream.png" alt="Intellistream screenshot">
+    <a href="../intellistream/index.html" class="project-card" data-category="software">
+        <img loading="lazy" src="../public/projects/intellistream.png" alt="Intellistream screenshot">
         <div class="project-title">Intellistream</div>
         <div class="project-description">
             Real-time predictive conversational intelligence for meetings, with a free tier available.
@@ -158,7 +166,7 @@
             <span class="project-tag" data-color="light-blue">TypeScript</span>
         </div>
     </a>
-    <a href="../syngrafi/index.html" class="project-card">
+    <a href="../syngrafi/index.html" class="project-card" data-category="software">
         <img src="../public/projects/syngrafi-demo.jpg" alt="Syngrafi semantic search finding scripture passages by meaning across traditions" loading="lazy" class="project-image-contain">
         <div class="project-title">Syngrafi</div>
         <div class="project-description">
@@ -168,19 +176,18 @@
             <span class="project-tag" data-color="light-blue">TypeScript</span>
         </div>
     </a>
-    <a href="../wormhole/index.html" class="project-card">
-        <img src="../public/projects/wormhole_still.png" alt="Wormhole Simulation">
+    <a href="../wormhole/index.html" class="project-card" data-category="space">
+        <img loading="lazy" src="../public/projects/wormhole_still.png" alt="Wormhole Simulation">
         <div class="project-title">Wormhole Simulation</div>
-        <div class="project-description">
-        </div>
+        <div class="project-description">A GPU simulation of a traversable wormhole connecting two universes.</div>
         <div class="project-tags">
             <span class="project-tag" data-color="pink">C++</span>
         </div>
     </a>
 
     <!--
-    <a href="https://github.com/T-Lind/health-backend" class="project-card">
-        <img src="../public/projects/shealth.png">
+    <a href="https://github.com/T-Lind/health-backend" class="project-card" data-category="software">
+        <img loading="lazy" src="../public/projects/shealth.png">
         <div class="project-title">shealth</div>
         <div class="project-description">sHealth was designed to support mental health counselors, providing them with
             AI-driven insights and better tools to address patients' needs, particularly in the context of suicide
@@ -194,8 +201,8 @@
     </a>
     -->
 
-    <a href="https://github.com/T-Lind/kinect-terrain-tracker" class="project-card">
-        <img src="../public/projects/kinect_floor_outlined.png" alt="Project 2">
+    <a href="https://github.com/T-Lind/kinect-terrain-tracker" class="project-card" data-category="hardware">
+        <img loading="lazy" src="../public/projects/kinect_floor_outlined.png" alt="Kinect depth data with the detected floor outlined">
         <div class="project-title">kinect-terrain-tracker</div>
         <div class="project-description">A fast and efficient floor detection system using raw
             depth data from the Xbox One Kinect, projecting the detected floor into a bird's-eye view with dynamic
@@ -206,8 +213,8 @@
         </div>
     </a>
 
-    <a href="https://github.com/T-Lind/4d-projection" class="project-card">
-        <img src="../public/projects/4d-to-3d.gif" alt="4D to 3D Projector">
+    <a href="https://github.com/T-Lind/4d-projection" class="project-card" data-category="graphics">
+        <img loading="lazy" src="../public/projects/4d-to-3d.gif" alt="4D to 3D Projector">
         <div class="project-title">4d-projection</div>
         <div class="project-description">Loads 4D meshes and renders them in 3D using hyperplanar slices.</div>
         <div class="project-tags">
@@ -215,8 +222,8 @@
         </div>
     </a>
 
-    <a href="https://github.com/T-Lind/Coyote" class="project-card">
-        <img src="../public/projects/diffyswerve.png" alt="Driver code">
+    <a href="https://github.com/T-Lind/Coyote" class="project-card" data-category="hardware">
+        <img loading="lazy" src="../public/projects/diffyswerve.png" alt="Driver code">
         <div class="project-title">coyote</div>
         <div class="project-description">A pathing and control library for 2-wheel differential swerve drives. I also
             used CAD to design the drivetrain & built it.
@@ -225,8 +232,8 @@
             <span class="project-tag" data-color="orange">Java</span>
         </div>
     </a>
-    <a href="https://github.com/T-Lind/MotorLib" class="project-card">
-        <img src="../public/projects/motor-lib.png" alt="Driver code">
+    <a href="https://github.com/T-Lind/MotorLib" class="project-card" data-category="hardware">
+        <img loading="lazy" src="../public/projects/motor-lib.png" alt="Driver code">
         <div class="project-title">motor-lib</div>
         <div class="project-description">A library for PWM-based control of 12V DC motors in Python. Requires a GPIO
             device.
@@ -235,7 +242,7 @@
             <span class="project-tag" data-color="blue">Python</span>
         </div>
     </a>
-    <a href="https://github.com/T-Lind/TuringMachineLanguage" class="project-card-noimg">
+    <a href="https://github.com/T-Lind/TuringMachineLanguage" class="project-card-noimg" data-category="software">
         <div class="project-title">turing-machine-language</div>
         <div class="project-description">An instructional language based on Alan Turing's original conception of a
             Turing machines.
@@ -244,7 +251,7 @@
             <span class="project-tag" data-color="orange">Java</span>
         </div>
     </a>
-    <a href="https://github.com/T-Lind/space-mission-planner" class="project-card-noimg">
+    <a href="https://github.com/T-Lind/space-mission-planner" class="project-card-noimg" data-category="space">
         <div class="project-title">space-mission-planner</div>
         <div class="project-description">Demo project that calculates trajectories and fuel requirements for different
             transfers.
@@ -253,7 +260,7 @@
             <span class="project-tag" data-color="pink">C++</span>
         </div>
     </a>
-    <a href="../kalman/" class="project-card-noimg">
+    <a href="../kalman/" class="project-card-noimg" data-category="space">
         <div class="project-title">kalman-flight-demo</div>
         <div class="project-description">Interactive Kalman filter demo: a rocket navigating by fusing a noisy IMU with
             intermittent GPS. Tune the filter, cut the GPS, and watch the uncertainty ellipse breathe.
@@ -266,5 +273,6 @@
     </main>
 </div>
     <script src="../bh-nav.js"></script>
+    <script src="filter.js"></script>
 </body>
 </html>

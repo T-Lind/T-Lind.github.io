@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 256" fill="none">
+ <defs>
+  <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" stroke="#27313e"/></pattern>
+  <linearGradient id="steel" x2="0" y2="1">
+   <stop stop-color="#7d8b9b"/><stop offset=".18" stop-color="#fff"/><stop offset=".48" stop-color="#e9e8e3"/><stop offset=".8" stop-color="#69707a"/><stop offset="1" stop-color="#2e313a"/>
+  </linearGradient>
+  <linearGradient id="exhaust"><stop stop-color="#fe4b19" stop-opacity="0"/><stop offset=".75" stop-color="#ff622c"/><stop offset="1" stop-color="#ffebc1"/></linearGradient>
+ </defs>
+ <path fill="url(#grid)" d="M0 0H480V256H0Z"/>
+ <g transform="translate(240 128) rotate(-30)">
+  <g stroke="#738392" stroke-width="1">
+   <path d="M-256 0H256M-104-125V125M130-125V125M55-125V125" stroke-dasharray="5 6"/>
+   <path d="M-104-52H130M-104 52H130M-100-56l-8 8m242-8-8 8m-226 96-8 8m242-8-8 8"/>
+   <circle r="84" stroke-dasharray="2 5"/>
+  </g>
+  <path fill="url(#exhaust)" d="M-110-8-255 0-110 8ZM-110-22-225-17-110-12ZM-110 12-225 17-110 22Z"/>
+  <g fill="url(#steel)" stroke="#111722" stroke-width="1">
+   <path d="M-104-12H54l10-4H91Q108-16 130 0 108 16 91 16H64L54 12H-104Z"/>
+   <path d="M-104-23H-14L8-12H-104Z"/><path d="M-104 23H-14L8 12H-104Z"/>
+  </g>
+  <path stroke="#26292d" stroke-width="12" d="M-91-23V23M40-12V12"/>
+  <path stroke="#ff7542" stroke-width="5" d="M-78-23V23M30-12V12"/>
+  <path stroke="#141923" stroke-width="2" d="M-104-10H54M-104 10H54M54-12V12M91-15V15"/>
+  <path fill="#747881" d="M-104-22l-8-1v10l8-1zm0 14-10-1V9l10-1zm0 22-8-1v10l8-1z"/>
+ </g>
+</svg>

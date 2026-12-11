@@ -6,8 +6,8 @@
  var items = [
   ['', 'Home'],
   ['projects/', 'Projects', ['accessor', 'chess-3d', 'games', 'intellistream', 'kalman', 'lightning-detector', 'lofall', 'opendraft', 'orbits', 'photolib', 'research', 'satellite-sim', 'syngrafi', 'ty', 'wormhole']],
-  ['space/', 'Tools', ['debris', 'van-allen', 'star-tracker', 'rf-link']],
-  ['lit/', 'Lit', ['essays', 'motivation', 'reading']],
+  ['space/', 'Space tools', ['debris', 'van-allen', 'star-tracker', 'rf-link']],
+  ['lit/', 'Writing', ['essays', 'motivation', 'reading']],
   ['profile/', 'Profile'],
   ['search/', 'Search']
  ];
@@ -15,6 +15,9 @@
   var style = document.createElement('link'); style.rel = 'stylesheet'; style.href = new URL('site-nav.css', base).href;
   style.setAttribute('data-site-nav-style', ''); document.head.appendChild(style);
  }
+ var icon = document.createElement('link');
+ icon.rel = 'icon'; icon.href = new URL('public/flight.svg', base).href;
+ document.head.appendChild(icon);
  var nav = document.getElementById('site-nav');
  if (!nav) { nav = document.createElement('nav'); nav.id = 'site-nav'; nav.setAttribute('aria-label', 'Site navigation'); document.body.appendChild(nav); }
  var links = nav.querySelector('.site-nav-links');
@@ -42,11 +45,13 @@
   else if (target === parentPath) a.setAttribute('aria-current', 'location');
   if (target === searchPath) {
    a.classList.add('site-search-trigger'); a.setAttribute('data-site-search', ''); a.setAttribute('aria-keyshortcuts', 'Control+k Meta+k /');
-   if (!a.querySelector('kbd')) { var key = document.createElement('kbd'); key.textContent = 'Ctrl / ⌘ K'; a.appendChild(key); }
+   var key = document.createElement('kbd');
+   key.textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
+   a.replaceChildren('Search', key);
   }
  });
  var brand = document.createElement('a'); brand.className = 'site-nav-brand'; brand.href = base.href;
- brand.textContent = 'T–Lind'; brand.setAttribute('aria-label', 'T-Lind home'); nav.insertBefore(brand, links);
+ brand.textContent = 'T-Lind'; brand.setAttribute('aria-label', 'T-Lind home'); nav.insertBefore(brand, links);
  var toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'site-nav-toggle';
  toggle.setAttribute('aria-label', 'Open navigation menu'); toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-controls', links.id);
  [0, 1, 2].forEach(function () { var line = document.createElement('span'); line.setAttribute('aria-hidden', 'true'); toggle.appendChild(line); });
@@ -65,7 +70,12 @@
  });
  document.addEventListener('click', function (event) { if (!nav.contains(event.target)) setOpen(false); });
  document.addEventListener('focusin', function (event) { if (!nav.contains(event.target)) setOpen(false); });
- var compact = window.matchMedia('(max-width: 640px)'); compact.addEventListener('change', function () { setOpen(false); });
+ var compact = window.matchMedia('(max-width: 800px)'); compact.addEventListener('change', function () { setOpen(false); });
+ if (nav.closest('#hero')) {
+  function updateBar() { nav.classList.toggle('scrolled', window.scrollY > 24); }
+  window.addEventListener('scroll', updateBar, { passive: true });
+  updateBar();
+ }
  function measureNav() {
   if (nav.dataset.open === 'true' || document.body.classList.contains('immersive')) return;
   document.documentElement.style.setProperty('--site-nav-height', nav.getBoundingClientRect().height + 'px');
