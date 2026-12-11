@@ -20,18 +20,19 @@
             <h1 class="page-head-title">Space tools</h1>
             <p class="page-head-subtitle">Explore tracked orbital debris, estimate radiation dose from the Van Allen belts, test optical attitude determination, and simulate a radio downlink to a ground station. All four tools run in your browser.</p>
             <div class="page-head-meta">
-                <span class="page-head-meta-item"><span class="page-head-meta-label">Updated</span><span class="page-head-meta-value"><time datetime="2026-12-02">Dec 2, 2026</time></span></span>
+                <span class="page-head-meta-item"><span class="page-head-meta-label">Updated</span><span class="page-head-meta-value"><time datetime="2026-12-11">Dec 11, 2026</time></span></span>
                 <span class="page-head-meta-item"><span class="page-head-meta-label">Author</span><span class="page-head-meta-value">Tiernan Lindauer</span></span>
             </div>
         </header>
 
         <section class="worked-example" aria-labelledby="example-title">
             <h2 id="example-title">Follow an orbit</h2>
-            <p>Move through one revolution, then open a tool with the same orbit. Radio passes searches for ground-station contacts starting at your selected time.</p>
+            <p>Select a point on the orbit or move the time slider. Open a tool below to use the same orbit and UTC time. The radio simulator starts its ground-station contact search at that time.</p>
+            <p id="preview-warning" role="status" hidden></p>
             <div class="orbit-preview" id="orbit-preview" hidden>
                 <figure>
                     <canvas id="orbit-plane" role="img" aria-label="Orbit viewed face-on, with Earth and the spacecraft drawn to position"></canvas>
-                    <figcaption><i></i> Spacecraft <span>·</span> Each dot marks 1/24 of a revolution.</figcaption>
+                    <figcaption><i></i> Spacecraft <span>·</span> Dots every 1/24 period.</figcaption>
                 </figure>
                 <div class="orbit-config">
                     <label for="preview-preset">Reference orbit</label>
@@ -42,14 +43,26 @@
                         <div><dt>Period</dt><dd id="preview-period"></dd></div>
                         <div><dt>Inclination</dt><dd id="preview-inc"></dd></div>
                     </dl>
-                    <label for="preview-phase">Time since epoch <output id="preview-elapsed" for="preview-phase"></output></label>
+                    <label for="preview-phase">Elapsed time <output id="preview-elapsed" for="preview-phase"></output></label>
                     <input type="range" min="0" max="240" step="1" value="0" id="preview-phase" />
                     <time id="preview-time"></time>
+                    <div class="orbit-extremes" role="group" aria-label="Jump to sampled altitude">
+                        <button type="button" id="preview-low">Lowest altitude</button>
+                        <button type="button" id="preview-high">Highest altitude</button>
+                    </div>
                 </div>
+            </div>
+            <div id="preview-actions" hidden>
+                <button type="button" id="preview-share">Copy orbit link</button>
+                <button type="button" id="preview-download">Download orbit CSV</button>
+                <span id="preview-status" role="status"></span>
+                <input id="preview-url" type="text" aria-label="Orbit link to copy" readonly hidden />
             </div>
             <p id="preview-note">A geostationary transfer orbit climbs from 250 km to 35,786 km. Compare its debris exposure with the dose accumulated during repeated belt crossings.</p>
             <details class="orbit-explanation"><summary>How to read the orbit</summary>
-                <p>The view looks straight down on the orbital plane. Earth and the orbit use the same distance scale. Preset perigee and apogee are heights from the mean elements. The live altitude uses the SGP4 position above the WGS-84 ellipsoid, so it can differ from those nominal heights.</p>
+                <p>The view looks straight down on the orbital plane at the start of the plot. Earth and the orbit use the same distance scale. Preset perigee and apogee are heights from the mean elements. The live altitude uses the SGP4 position above the WGS-84 ellipsoid, so it can differ from those nominal heights.</p>
+                <p>Lowest and highest refer to the 241 samples shown over one period. The CSV includes UTC, geodetic latitude, longitude and altitude, inertial speed, and TEME position and velocity for each sample.</p>
+                <p>The link saves the orbit, including any imported elements, and the selected time. Each simulator has its own settings. Use the radiation tool’s share button to save multiple cases together.</p>
             </details>
             <div class="example-links" id="preview-links">
                 <a class="tool-open" href="../debris/#preset=gto&amp;time=2026-10-23T00:00:00Z">Debris exposure &rarr;</a>
@@ -64,11 +77,12 @@
                     <span class="tool-kind">Orbital debris · 32,419 tracked objects</span>
                     <h2><a href="../debris/">Space Debris Visualizer</a></h2>
                     <p>The public catalog on a 3D globe, propagated with SGP4. Filter by object type, orbit regime, owner, radar size or launch, and isolate fragmentation clouds such as Fengyun-1C or Cosmos 2251.</p>
+                    <details><summary>Capabilities</summary>
                     <ul>
                         <li>Spatial density by altitude, Gabbard diagrams, inclination–altitude maps and population counts</li>
                         <li>Debris exposure for your orbit: tracked-object flux and ORDEM / MASTER small-particle proxies</li>
                         <li>Close-approach screening against the whole catalog, with radial, in-track and cross-track miss components</li>
-                    </ul>
+                    </ul></details>
                     <div class="tool-actions"><a class="tool-open" href="../debris/">Open the visualizer &rarr;</a></div>
                 </div>
             </article>
@@ -78,11 +92,12 @@
                     <span class="tool-kind">Trapped radiation · NASA AE8 / AP8</span>
                     <h2><a href="../van-allen/">Van Allen Belt Radiation</a></h2>
                     <p>Compare up to six orbits over any mission length. The tool samples each trajectory through the AE8 electron and AP8 proton models and accumulates what the spacecraft sees.</p>
+                    <details><summary>Capabilities</summary>
                     <ul>
                         <li>Orbit-averaged spectra, cumulative fluence and L-shell exposure</li>
                         <li>Total ionizing dose behind aluminium (sphere or slab), with a design-margin option</li>
                         <li>South Atlantic Anomaly maps, belt passes and a belt cross-section showing where each orbit sits</li>
-                    </ul>
+                    </ul></details>
                     <div class="tool-actions"><a class="tool-open" href="../van-allen/">Open the radiation tool &rarr;</a></div>
                 </div>
             </article>
@@ -92,12 +107,13 @@
                     <span class="tool-kind">Optical attitude determination · low Earth orbit</span>
                     <h2><a href="../star-tracker/">Star Tracker Simulator</a></h2>
                     <p>Choose a camera and orbit, then recover right ascension, declination and roll from rendered detector pixels using a real star catalog.</p>
+                    <details><summary>Capabilities</summary>
                     <ul>
                         <li>Adjust aperture, field of view, exposure, distortion and detector noise</li>
                         <li>Replay eclipse, Earth-limb glare, glint, slews and South Atlantic Anomaly proton hits across an orbit</li>
                         <li>Import or export raw PGM frames, inspect residuals, and compare cross-boresight and roll error with the 1σ estimate</li>
-                    </ul>
-                    <div class="tool-actions"><a class="tool-open" href="../star-tracker/">Open the star tracker</a></div>
+                    </ul></details>
+                    <div class="tool-actions"><a class="tool-open" href="../star-tracker/">Open the star tracker &rarr;</a></div>
                 </div>
             </article>
             <article class="tool-card">
@@ -106,12 +122,13 @@
                     <span class="tool-kind">Radio communications · CCSDS downlink</span>
                     <h2><a href="../rf-link/">RF Link Simulator</a></h2>
                     <p>Choose a radio and a ground station, then send an image, telemetry or your own file down through a sample-level channel driven by the orbit. A CCSDS receiver acquires, tracks and decodes what arrives.</p>
+                    <details><summary>Capabilities</summary>
                     <ul>
                         <li>Predict passes, Doppler and link margin through simulated cloud, rain cells and scintillation, and map the margin footprint and weather on a globe</li>
                         <li>Transmit BPSK, QPSK, 8PSK or GMSK with convolutional and Reed–Solomon coding</li>
                         <li>Inspect the constellation, spectrum, carrier tracking and frame errors, and export raw IQ as SigMF</li>
-                    </ul>
-                    <div class="tool-actions"><a class="tool-open" href="../rf-link/">Open the link simulator</a></div>
+                    </ul></details>
+                    <div class="tool-actions"><a class="tool-open" href="../rf-link/">Open the link simulator &rarr;</a></div>
                 </div>
             </article>
         </section>
@@ -134,6 +151,7 @@
 </div>
 <script src="lib/satellite.min.js"></script>
 <script src="lib/orbit.js"></script>
+<script src="lib/plot.js"></script>
 <script src="lib/ui.js"></script>
 <script src="preview.js"></script>
 <script src="../bh-nav.js"></script>

@@ -80,6 +80,13 @@ test('orbit handoffs preserve original elements and an independent analysis time
     for (const source of [elements, tle, omm]) {
         const href = new URL(U.orbitLink('../van-allen/', source, time), 'https://example.com/debris/');
         assert.deepEqual(U.readOrbitLink(href.hash), { source, time });
+        const initial = O.sampleRevolution(O.satrecFromSource(source), time, 240);
+        assert.equal(initial[0].time.getTime(), time);
+        const selected = initial[87].time.getTime();
+        const link = U.orbitLink('', source, selected) + '&step=87';
+        const restored = U.readOrbitLink(link);
+        const step = Number(new URLSearchParams(link.slice(1)).get('step'));
+        assert.deepEqual(O.sampleRevolution(O.satrecFromSource(restored.source), restored.time, 240, step), initial);
     }
 
     const example = U.readOrbitLink('#preset=gto&time=2026-10-23T00:00:00Z');
@@ -93,6 +100,24 @@ test('orbit handoffs preserve original elements and an independent analysis time
     const oldHash = Buffer.from(JSON.stringify(savedAnalysis)).toString('base64url');
     assert.equal(U.encodeLink(savedAnalysis), oldHash);
     assert.deepEqual(U.decodeLink(oldHash), savedAnalysis);
+});
+
+test('orbit diagram samples span one period and match SGP4 for every preset', () => {
+    const epoch = new Date('2026-10-23T00:00:00Z');
+    for (const preset of O.PRESETS) {
+        const record = O.satrecFromSource(U.presetSource(preset.id, epoch));
+        const samples = O.sampleRevolution(record, epoch.getTime(), 240);
+        assert.equal(samples.length, 241);
+        assert.equal(samples[240].time - epoch, Math.round(O.elementsOf(record).period * 60000));
+        for (const [i, point] of samples.entries()) {
+            if (i) assert(point.time > samples[i - 1].time);
+            assert(point.altitude > 0 && point.speed > 0);
+            assert(Math.abs(point.lat) <= 90 && Math.abs(point.lon) <= 180);
+            const { position, velocity } = O.stateAt(record, point.time);
+            assert.equal(point.altitude, O.geodetic(position, O.gmst(point.time)).h);
+            assert.equal(point.speed, Math.hypot(velocity.x, velocity.y, velocity.z));
+        }
+    }
 });
 
 test('small-debris proxy keeps its ORDEM calibration and size ordering', () => {

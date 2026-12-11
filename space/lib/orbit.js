@@ -114,7 +114,7 @@
             if (Math.abs(aGot - aT) < 1e-4) break;
             a *= aT / aGot;
         }
-        return satrec;
+        return checkRecord(satrec);
         function build(a) {
         const n = 86400 / (TWO_PI * Math.sqrt(a ** 3 / MU));
         const omm = {
@@ -191,6 +191,23 @@
 
     function gmst(date) { return sat.gstime(date); }
 
+    /** Sample a nominal revolution. Anchor one sample at the exact requested UTC instant. */
+    function sampleRevolution(record, time, intervals, index = 0) {
+        const periodMs = elementsOf(record).period * 60000;
+        const offset = i => Math.round(periodMs * i / intervals);
+        const start = time - offset(index);
+        return Array.from({ length: intervals + 1 }, (_, i) => {
+            const date = new Date(start + offset(i));
+            const state = stateAt(record, date);
+            if (!state) throw new Error('SGP4 could not propagate the full orbit.');
+            const { position, velocity } = state;
+            const { lat, lon, h } = geodetic(position, gmst(date));
+            const speed = Math.hypot(velocity.x, velocity.y, velocity.z);
+            if (![lat, lon, h, speed].every(Number.isFinite)) throw new Error('Invalid orbital state.');
+            return { time: date, position, velocity, lat, lon, altitude: h, speed };
+        });
+    }
+
     /** Geodetic latitude/longitude (deg) and height (km) of a TEME position. */
     function geodetic(r, g) {
         const gd = sat.eciToGeodetic(r, g);
@@ -243,7 +260,7 @@
     const api = {
         supportsStarTracker,
         MU, RE, DEG, clamp, wrap360, tleChecksum, parseTLE, parseOMM, parseElements, satrecFromElements, satrecFromSource,
-        elementsOf, epochDate, toTLE, stateAt, gmst, geodetic, PRESETS, satellite: sat
+        elementsOf, epochDate, toTLE, stateAt, sampleRevolution, gmst, geodetic, PRESETS, satellite: sat
     };
     root.SpaceOrbit = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

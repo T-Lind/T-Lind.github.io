@@ -78,6 +78,7 @@
     // Keep real links so opening a new tab and copying its address work with native browser controls.
     function orbitDestinations(container, currentTool, linkClass) {
         const destinations = [
+            ['space', 'Orbit diagram'],
             ['debris', 'Debris exposure'], ['van-allen', 'Trapped radiation'],
             ['star-tracker', 'Star tracker'], ['rf-link', 'Radio passes']
         ];
@@ -125,6 +126,7 @@
             }
             // preset
             this.preset = h('select', { id: id + 'preset', 'aria-label': 'Preset orbit' });
+            this.preset.append(h('option', { value: '', disabled: true, text: 'Choose a preset…' }));
             const groups = {};
             for (const p of opts.presets || O.PRESETS) { groups[p.group] = groups[p.group] || h('optgroup', { label: p.group }); groups[p.group].append(h('option', { value: p.id, text: p.name })); }
             Object.values(groups).forEach(g => this.preset.append(g));
@@ -146,30 +148,37 @@
             }
             this.bstarIn = h('input', { type: 'number', id: id + 'bstar', step: 'any', value: 0 });
             grid.append(h('label', { class: 'fld', for: id + 'bstar', title: 'SGP4 drag term in 1/Earth radii. 0 disables drag decay.' }, h('span', {}, 'B* drag', h('em', { text: '1/ER' })), this.bstarIn));
-            const onEdit = debounce(source => {
-                if (this.mode === 'elements' && source === this.source) this._fromElements();
-            }, 250);
-            grid.addEventListener('input', () => onEdit(this.source));
+            grid.addEventListener('input', () => {
+                this._pending('Checking elements…');
+                this.editTimer = setTimeout(() => this._fromElements(), 250);
+            });
             this.panes.elements = h('div', { class: 'oe-pane', id: id + 'elements-pane', role: 'tabpanel' }, grid);
             // tle
             this.text = h('textarea', { id: id + 'tle', rows: 4, spellcheck: 'false', autocomplete: 'off', placeholder: 'ISS (ZARYA)\n1 25544U 98067A   26322.51239583  .00016717  00000-0  30571-3 0  9993\n2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.50094086 12345' });
             this.tleMsg = h('div', { class: 'oe-msg', role: 'status' });
+            this.text.addEventListener('input', () => {
+                this._clearSets();
+                this._pending('Select “Use elements” to apply this text.');
+            });
             this.pick = h('select', { 'aria-label': 'Element set to use', hidden: true });
             this.pick.addEventListener('change', () => this._useSet(+this.pick.value));
             const parseBtn = h('button', { type: 'button', class: 'btn', text: 'Use elements', onclick: () => this._fromText() });
             const fileIn = h('input', { type: 'file', accept: '.txt,.tle,.json,.3le,text/plain,application/json', hidden: true });
             fileIn.addEventListener('change', async () => {
-                const file = fileIn.files[0], source = this.source;
+                const file = fileIn.files[0];
                 if (!file) return;
+                fileIn.value = '';
+                this._clearSets();
+                this._pending('Reading file…');
+                const revision = this.revision;
                 try {
                     const text = await file.text();
-                    if (this.source === source && this.mode === 'tle') {
+                    if (revision === this.revision) {
                         this.text.value = text; this._fromText();
                     }
                 } catch (err) {
-                    this.tleMsg.textContent = 'Could not read ' + file.name + '. ' + err.message;
-                    this.tleMsg.classList.add('bad');
-                } finally { fileIn.value = ''; }
+                    if (revision === this.revision) this._pending('Could not read ' + file.name + '. ' + err.message, true);
+                }
             });
             const fileBtn = h('button', { type: 'button', class: 'btn ghost', text: 'Open file…', onclick: () => fileIn.click() });
             this.manyBtn = h('button', { type: 'button', class: 'btn ghost', text: 'Add the other sets as cases', hidden: true, onclick: () => { if (this.opts.onMany) this.opts.onMany(this.sets.filter((_, i) => i !== +this.pick.value)); this.manyBtn.hidden = true; } });
@@ -178,20 +187,63 @@
                 h('div', { class: 'row' }, parseBtn, fileBtn, this.manyBtn, fileIn), this.pick, this.tleMsg);
             this.derived = h('div', { class: 'oe-derived', 'aria-live': 'polite' });
             this.copyBtn = h('button', { type: 'button', class: 'btn ghost small', text: 'Copy as TLE', onclick: () => this._copy() });
-            el.append(this.tabs, this.panes.preset, this.panes.elements, this.panes.tle, h('div', { class: 'oe-foot' }, this.derived, this.copyBtn));
+            this.revert = h('button', { type: 'button', class: 'btn ghost small', text: 'Undo edits', hidden: true, onclick: () => this.setSource(this.source) });
+            this.manualCopy = h('textarea', { rows: 3, readonly: true, hidden: true, 'aria-label': 'Copy these TLE lines manually' });
+            this.revision = 0;
+            el.append(this.tabs, this.panes.preset, this.panes.elements, this.panes.tle, h('div', { class: 'oe-foot' }, this.derived, this.copyBtn, this.revert), this.manualCopy);
             for (const [mode, pane] of Object.entries(this.panes)) pane.setAttribute('aria-labelledby', id + 'tab-' + mode);
-            this.setMode = tabs(this.tabs, mode => { this.mode = mode; });
+            this.setMode = tabs(this.tabs, mode => {
+                if (this.mode === 'elements' && this.editTimer) this._fromElements();
+                this.mode = mode;
+            });
             this.setMode('preset');
         }
-        _emit(src) {
-            this.source = src;
+        _clearSets() {
+            this.sets = [];
+            this.pick.replaceChildren();
+            this.pick.hidden = this.manyBtn.hidden = true;
+            this.tleMsg.textContent = '';
+            this.tleMsg.classList.remove('bad');
+        }
+        _resetFeedback() {
+            clearTimeout(this.editTimer);
+            this.editTimer = null;
+            this.revision++;
+            this.manualCopy.hidden = true;
+            this.copyBtn.textContent = 'Copy as TLE';
+            this.el.querySelectorAll('[aria-invalid]').forEach(input => input.removeAttribute('aria-invalid'));
+        }
+        _pending(message, bad = false, field) {
+            this._resetFeedback();
+            if (field) field.setAttribute('aria-invalid', 'true');
+            this.preset.value = '';
+            this.derived.textContent = message + (this.source ? ' Last valid orbit remains active.' : '');
+            this.derived.classList.toggle('bad', bad);
+            this.copyBtn.disabled = this.copyBtn.hidden = true;
+            this.revert.hidden = !this.source;
+        }
+        _apply(src, notify = true) {
+            let satrec, elements;
             try {
-                this.satrec = O.satrecFromSource(src);
-                this.el_ = O.elementsOf(this.satrec);
-                this.derived.textContent = `a ${num(this.el_.a, 6)} km · e ${this.el_.e.toFixed(5)} · ${this.el_.period.toFixed(1)} min · ${regime(this.el_)}`;
-                this.derived.classList.remove('bad');
-                this.opts.onChange && this.opts.onChange(src, this.el_);
-            } catch (err) { this.derived.textContent = err.message; this.derived.classList.add('bad'); }
+                satrec = O.satrecFromSource(src);
+                elements = O.elementsOf(satrec);
+            } catch (err) { this._pending(err.message, true); return false; }
+            this._resetFeedback();
+            this.source = src;
+            this.satrec = satrec;
+            this.el_ = elements;
+            this.preset.value = src.preset || '';
+            this.copyBtn.disabled = this.copyBtn.hidden = false;
+            this.revert.hidden = true;
+            this.derived.textContent = `a ${num(elements.a, 6)} km · e ${elements.e.toFixed(5)} · ${elements.period.toFixed(1)} min · ${regime(elements)}`;
+            this.derived.classList.remove('bad');
+            if (src.kind === 'elements') {
+                this._clearSets();
+                this.text.value = '';
+                if (!notify || src.preset) this._fillElements(src);
+            } else this._fillElements({ ...elements, name: src.name });
+            if (notify && this.opts.onChange) this.opts.onChange(src, elements);
+            return true;
         }
         _fillElements(src) {
             this.nameIn.value = src.name || 'Manual orbit';
@@ -202,19 +254,20 @@
         _fromPreset() {
             const epoch = this.opts.epoch ? this.opts.epoch() : new Date(Math.floor(Date.now() / 60000) * 60000);
             const src = presetSource(this.preset.value || O.PRESETS[0].id, epoch);
-            this._fillElements(src); this._emit(src);
+            this._apply(src);
         }
         _fromElements() {
             const epoch = fromLocalInput(this.epochIn.value);
-            if (!epoch) { this.derived.textContent = 'Enter a valid UTC epoch.'; this.derived.classList.add('bad'); return; }
+            if (!epoch) return this._pending('Enter a valid UTC epoch.', true, this.epochIn);
+            if (this.bstarIn.validity.badInput) return this._pending('Enter a numeric B* drag term.', true, this.bstarIn);
             const src = { kind: 'elements', name: this.nameIn.value.trim() || 'Manual orbit', epoch: epoch.toISOString(), bstar: +this.bstarIn.value || 0 };
             for (const [k, label, , min, max] of FIELDS) {
                 const v = +this.inputs[k].value;
-                if (this.inputs[k].value === '' || !isFinite(v) || v < min || v > max) { this.derived.textContent = `${label} must be between ${min} and ${max}.`; this.derived.classList.add('bad'); return; }
+                if (this.inputs[k].value === '' || !isFinite(v) || v < min || v > max) return this._pending(`${label} must be between ${min} and ${max}.`, true, this.inputs[k]);
                 src[k] = v;
             }
-            if (src.apogee < src.perigee) { this.derived.textContent = 'Apogee must be at or above perigee.'; this.derived.classList.add('bad'); return; }
-            this._emit(src);
+            if (src.apogee < src.perigee) return this._pending('Apogee must be at or above perigee.', true, this.inputs.apogee);
+            this._apply(src);
         }
         _fromText() {
             const { sets, errors } = O.parseElements(this.text.value);
@@ -226,35 +279,35 @@
             this.tleMsg.textContent = (sets.length ? `${sets.length} element set${sets.length > 1 ? 's' : ''} read${sets.length > 1 ? '; the selected one is applied' : ''}. ` : '') + notes.slice(0, 4).join(' ');
             this.tleMsg.classList.toggle('bad', !sets.length);
             if (sets.length) this._useSet(0);
+            else this._pending('No elements applied.', true, this.text);
         }
         _useSet(i) {
             const s = this.sets[i];
-            this._fillElements({ ...O.elementsOf(s.satrec), name: s.name });
-            this._emit(s.omm ? { kind: 'omm', name: s.name, omm: s.omm } : { kind: 'tle', name: s.name, line1: s.line1, line2: s.line2 });
+            this._apply(s.omm ? { kind: 'omm', name: s.name, omm: s.omm } : { kind: 'tle', name: s.name, line1: s.line1, line2: s.line2 });
         }
         /** Load an existing source into the editor without emitting a change. */
         setSource(src) {
-            this.source = src;
+            if (!this._apply(src, false)) return;
             if (src.kind === 'elements') {
-                this._fillElements(src);
-                if (src.preset) { this.preset.value = src.preset; this.setMode('preset'); } else this.setMode('elements');
+                this.setMode(src.preset ? 'preset' : 'elements');
             } else {
+                this._clearSets();
                 this.text.value = src.kind === 'tle' ? `${src.name}\n${src.line1}\n${src.line2}` : JSON.stringify(src.omm, null, 1);
-                this.pick.hidden = true; this.manyBtn.hidden = true; this.tleMsg.textContent = '';
                 this.setMode('tle');
             }
-            try {
-                this.satrec = O.satrecFromSource(src); this.el_ = O.elementsOf(this.satrec);
-                if (src.kind !== 'elements') this._fillElements({ name: src.name, epoch: this.el_.epoch.toISOString(), perigee: this.el_.perigee, apogee: this.el_.apogee, inc: this.el_.inc, raan: this.el_.raan, argp: this.el_.argp, ma: this.el_.ma, bstar: this.el_.bstar });
-                this.derived.textContent = `a ${num(this.el_.a, 6)} km · e ${this.el_.e.toFixed(5)} · ${this.el_.period.toFixed(1)} min · ${regime(this.el_)}`;
-                this.derived.classList.remove('bad');
-            } catch (err) { this.derived.textContent = err.message; this.derived.classList.add('bad'); }
         }
         async _copy() {
-            if (!this.el_) return;
+            if (!this.el_ || this.copyBtn.disabled) return;
+            const revision = this.revision;
             const text = this.source.kind === 'tle' ? `${this.source.name}\n${this.source.line1}\n${this.source.line2}` : O.toTLE(this.el_, (this.source.name || 'ORBIT').toUpperCase().slice(0, 24));
             const ok = await copyText(text);
-            this.copyBtn.textContent = ok ? 'Copied' : 'Copy failed';
+            if (revision !== this.revision) return;
+            if (!ok) {
+                this.manualCopy.value = text;
+                this.manualCopy.hidden = false;
+                this.manualCopy.select();
+            }
+            this.copyBtn.textContent = ok ? 'Copied' : 'Copy manually';
             setTimeout(() => { this.copyBtn.textContent = 'Copy as TLE'; }, 1400);
         }
     }
