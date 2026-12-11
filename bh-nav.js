@@ -5,8 +5,10 @@
  var base = new URL('./', script.src);
  var items = [
   ['', 'Home'],
-  ['projects/', 'Projects', ['accessor', 'chess-3d', 'games', 'intellistream', 'kalman', 'lightning-detector', 'lofall', 'opendraft', 'orbits', 'photolib', 'research', 'satellite-sim', 'syngrafi', 'ty', 'wormhole']],
+  ['projects/', 'Projects', ['accessor', 'chess-3d', 'intellistream', 'kalman', 'lightning-detector', 'lofall', 'opendraft', 'photolib', 'satellite-sim', 'syngrafi', 'ty', 'wormhole']],
+  ['research/', 'Research'],
   ['space/', 'Space tools', ['debris', 'van-allen', 'star-tracker', 'rf-link']],
+  ['games/', 'Games', ['orbits']],
   ['lit/', 'Writing', ['essays', 'motivation', 'reading']],
   ['profile/', 'Profile'],
   ['search/', 'Search']
@@ -16,7 +18,7 @@
   style.setAttribute('data-site-nav-style', ''); document.head.appendChild(style);
  }
  var icon = document.createElement('link');
- icon.rel = 'icon'; icon.href = new URL('public/flight.svg', base).href;
+ icon.rel = 'icon'; icon.href = new URL('public/shadow.svg', base).href;
  document.head.appendChild(icon);
  var nav = document.getElementById('site-nav');
  if (!nav) { nav = document.createElement('nav'); nav.id = 'site-nav'; nav.setAttribute('aria-label', 'Site navigation'); document.body.appendChild(nav); }
@@ -70,12 +72,7 @@
  });
  document.addEventListener('click', function (event) { if (!nav.contains(event.target)) setOpen(false); });
  document.addEventListener('focusin', function (event) { if (!nav.contains(event.target)) setOpen(false); });
- var compact = window.matchMedia('(max-width: 800px)'); compact.addEventListener('change', function () { setOpen(false); });
- if (nav.closest('#hero')) {
-  function updateBar() { nav.classList.toggle('scrolled', window.scrollY > 24); }
-  window.addEventListener('scroll', updateBar, { passive: true });
-  updateBar();
- }
+ var compact = window.matchMedia('(max-width: 860px)'); compact.addEventListener('change', function () { setOpen(false); });
  function measureNav() {
   if (nav.dataset.open === 'true' || document.body.classList.contains('immersive')) return;
   document.documentElement.style.setProperty('--site-nav-height', nav.getBoundingClientRect().height + 'px');

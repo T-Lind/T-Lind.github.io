@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Tiernan Lindauer · Software, research &amp; physics</title>
+<title>The Home of T-Lind · Tiernan Lindauer</title>
 <meta name="description" content="Tiernan Lindauer's software, research, browser games, and experiments in physics. Explore a real-time black hole and the projects below." />
 <link rel="canonical" href="https://t-lind.github.io/" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Tiernan Lindauer" />
-<meta property="og:title" content="Tiernan Lindauer · Software, research &amp; physics" />
+<meta property="og:title" content="The Home of T-Lind · Tiernan Lindauer" />
 <meta property="og:description" content="Tiernan Lindauer's software, research, browser games, and experiments in physics." />
 <meta property="og:url" content="https://t-lind.github.io/" />
 <meta property="og:image" content="https://t-lind.github.io/public/black-hole-wide.webp" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Tiernan Lindauer · Software, research &amp; physics" />
+<meta name="twitter:title" content="The Home of T-Lind · Tiernan Lindauer" />
 <meta name="twitter:description" content="Tiernan Lindauer's software, research, browser games, and experiments in physics." />
 <meta name="twitter:image" content="https://t-lind.github.io/public/black-hole-wide.webp" />
 <link rel="stylesheet" href="typography.css" />
@@ -25,68 +25,54 @@
 
 <section id="hero" aria-labelledby="home-title">
   <picture class="hero-plate" aria-hidden="true">
-    <source media="(max-aspect-ratio: 11/10)" srcset="public/black-hole-portrait.webp" />
+    <source media="(max-aspect-ratio: 113/175)" srcset="public/black-hole-portrait.webp" />
     <img src="public/black-hole-wide.webp" alt="" fetchpriority="high" />
   </picture>
   <canvas id="gl" aria-hidden="true"></canvas>
   <nav id="site-nav" aria-label="Site navigation">
     <a href="./" aria-current="page">Home</a>
     <a href="projects/">Projects</a>
+    <a href="research/">Research</a>
     <a href="space/">Space tools</a>
+    <a href="games/">Games</a>
     <a href="lit/">Writing</a>
     <a href="profile/">Profile</a>
     <a href="search/" class="site-search-trigger" data-site-search aria-keyshortcuts="Control+k Meta+k /">Search <kbd>Ctrl / ⌘ K</kbd></a>
   </nav>
 
-  <img class="flyby" src="public/flyby.svg" alt="" />
   <div id="welcome">
-    <h1 id="home-title">Tiernan<br />Lindauer<span aria-hidden="true">.</span></h1>
+    <h1 id="home-title"><span>The Home of</span> T-Lind</h1>
     <p class="hero-summary">Software, AI research, and experiments in physics.</p>
-    <div class="hero-links">
-      <a href="#content" class="primary">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 15 6 12C10 4 15 2 22 2c0 7-2 12-10 16zM7 10H2l3-4 6-1M14 17v5l4-3 1-6M6 16c-3 0-4 6-4 6s6-1 6-4"/><circle cx="15" cy="9" r="2"/></svg>
-        Explore my work
-      </a>
-      <a href="profile/#get-in-touch">Get in touch <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
-    </div>
   </div>
 
   <div class="scene-bar">
-    <a id="scroll-cue" href="#content"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v20M5 15l7 7 7-7"/></svg> Scroll to explore</a>
-    <p class="scene-caption">Schwarzschild black hole <span id="scene-state">Still view</span></p>
     <div id="ui" hidden>
+      <button id="admire" type="button" aria-pressed="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
+        <span>Admire</span>
+      </button>
       <button id="motion" type="button" aria-label="Play black hole animation">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path class="play" d="M6 3 21 12 6 21Z"/><path class="pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
-      </button>
-      <button id="admire" type="button" aria-pressed="false">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
-        <span>Admire</span>
+        <span>Play</span>
       </button>
       <button id="admire-sound" type="button" aria-pressed="false" aria-label="Mute admire music" hidden>Sound on</button>
     </div>
+    <a id="scroll-cue" href="#content" aria-label="Scroll to content"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18M5 14l7 7 7-7"/></svg></a>
+    <p class="scene-caption">Schwarzschild black hole <span id="scene-state">Still view</span></p>
   </div>
   <p id="hint" hidden></p>
 </section>
 
 <main id="content" tabindex="-1">
   <div class="wrap">
-    <section aria-labelledby="start-here">
-      <h2 id="start-here">Featured work</h2>
-      <div class="start-links">
-        <a href="space/"><img src="public/orbit.svg" alt="" width="480" height="256" loading="lazy" /><strong>Space Tools</strong><span>Explore orbital debris, radiation belts, star tracking, and radio downlinks.</span></a>
-        <a href="satellite-sim/"><img src="public/launch.svg" alt="" width="480" height="256" loading="lazy" /><strong>SatelliteSim.jl</strong><span>Simulate a launch, a lunar mission, or atmospheric reentry.</span></a>
-        <a href="essays/to-survive-her-beauty.html"><img src="public/eclipse.svg" alt="" width="480" height="256" loading="lazy" /><strong>To Survive Her Beauty</strong><span>A short story set in San Francisco in 2013.</span></a>
-      </div>
-    </section>
-
+    <h2>About</h2>
     <div class="about">
       <img src="public/profile-home.webp" alt="Tiernan Lindauer" width="480" height="480" loading="lazy" decoding="async" />
-      <div class="txt">
-        <h2>About me</h2>
-        <p>I'm <strong>Tiernan Lindauer</strong>. I build things and write about them.</p>
-        <p>The black hole above traces light through curved spacetime. Select Admire to orbit it, with a little music for the journey.</p>
-        <p>I'm co-founder and CTO at <a href="https://getlobe.com/" target="_blank" rel="noopener">Lobe</a>, a connected AI platform for senior living. We help communities answer families across phone, text, and web, book tours, and follow up.</p>
-        <p>Start with <a href="motivation/">Why I Choose Hard Problems</a>, then <a href="projects/">Projects</a> and <a href="research/">Research</a>.</p>
+      <div>
+        <p>&gt; Well hi there!</p>
+        <p>I'm <strong>Tiernan Lindauer</strong>. I build things and write about them. Welcome to my corner of the internet.</p>
+        <p>I'm co-founder and CTO at <a href="https://getlobe.com/" target="_blank" rel="noopener">Lobe</a>. We build AI software that helps senior living communities answer families across phone, text, and web, book tours, and follow up.</p>
+        <p>Start with <a href="motivation/">Why I Choose Hard Problems</a>, or browse my <a href="projects/">projects</a> and <a href="research/">research</a>.</p>
         <p class="contact-links">
           <a href="https://github.com/T-Lind" target="_blank" rel="noopener">GitHub</a>
           <a href="https://www.linkedin.com/in/tiernan-lindauer-746922247/" target="_blank" rel="noopener">LinkedIn</a>
@@ -95,14 +81,22 @@
       </div>
     </div>
 
-    <div class="section-head"><h2>More work</h2><a href="projects/">All projects ↗</a></div>
-    <ul>
-      <li><a href="https://getlobe.com/" target="_blank" rel="noopener">Lobe<span>A connected AI platform for senior living.</span></a></li>
-      <li><a href="photolib/">Photolib<span>A private, local photo library with natural-language and face search.</span></a></li>
-      <li><a href="accessor/">Accessor<span>A local voice gateway for coding agents.</span></a></li>
-      <li><a href="satellite-sim/">SatelliteSim.jl<span>Launch, orbit, and lunar missions, built in Julia.</span></a></li>
-      <li><a href="research/">Research<span>Cost-based policies for narrative observation of unpredictable events.</span></a></li>
-      <li><a href="games/">Games<span>Interactive experiments in physics, graphics, and systems.</span></a></li>
+    <div class="section-head" id="start-here"><h2>Selected work</h2><a href="projects/">All projects →</a></div>
+    <ul class="index-list">
+      <li><a href="space/">Space tools</a><span>Track orbital debris, estimate radiation dose, test a star tracker, or simulate a radio downlink.</span></li>
+      <li><a href="satellite-sim/">SatelliteSim.jl</a><span>Simulate a launch, lunar transfer, or atmospheric reentry in Julia.</span></li>
+      <li><a href="https://getlobe.com/" target="_blank" rel="noopener">Lobe</a><span>A connected AI platform for senior living.</span></li>
+      <li><a href="photolib/">Photolib</a><span>Search a local photo library by description or face.</span></li>
+      <li><a href="accessor/">Accessor</a><span>A local voice gateway for coding agents.</span></li>
+      <li><a href="research/">Research</a><span>Cost-based policies for narrative observation of unpredictable events.</span></li>
+      <li><a href="games/">Games</a><span>Interactive experiments in physics, graphics, and systems.</span></li>
+    </ul>
+
+    <div class="section-head"><h2>Writing</h2><a href="lit/">All writing →</a></div>
+    <ul class="index-list">
+      <li><a href="essays/to-survive-her-beauty.html">To Survive Her Beauty</a><span>A short story set in San Francisco in 2013.</span></li>
+      <li><a href="essays/">Stories &amp; essays</a><span>Fiction and essays on ambition, learning, and work.</span></li>
+      <li><a href="reading/">Reading list</a><span>What I'm reading and what's on the shelf.</span></li>
     </ul>
 
     <div class="section-head">
@@ -117,17 +111,17 @@
     <h2>Live data</h2>
     <div class="widgets">
       <article class="widget"><h3>NASA Astronomy Picture of the Day</h3><div class="widget-body" id="apod-content"><p class="loading">Loading&hellip;</p></div></article>
-      <article class="widget launch"><h3>Next Rocket Launch</h3><div class="widget-body" id="launch-content"><p class="loading">Loading&hellip;</p></div></article>
+      <article class="widget"><h3>Next Rocket Launch</h3><div class="widget-body" id="launch-content"><p class="loading">Loading&hellip;</p></div></article>
       <article class="widget"><h3>Latest Commits</h3><div class="widget-body" id="github-content"><p class="loading">Loading&hellip;</p></div></article>
       <article class="widget"><h3>ISS Position</h3><div class="widget-body" id="iss-content"><p class="loading">Loading&hellip;</p></div></article>
     </div>
 
-    <h2>Elsewhere</h2>
-    <ul>
-      <li><a href="lit/">Writing<span>Short stories, essays, and my reading list.</span></a></li>
-      <li><a href="space/">Space tools<span>Browser tools for orbital debris, radiation, star tracking, and radio links.</span></a></li>
-    </ul>
-
+    <section class="render-note" aria-labelledby="render-heading">
+      <h2 id="render-heading">How the black hole works</h2>
+      <p>The bright arc above the shadow and the band across it are views of the same disk. Light from the far side bends around the black hole on its way to the camera.</p>
+      <p>At startup, the <a href="https://github.com/T-Lind/T-Lind.github.io/blob/main/blackhole.js">WebGL renderer</a> calculates 512 light paths and stores them in a lookup table. For each pixel, the shader interpolates between nearby paths to find where the ray crosses the disk.</p>
+      <p>Select <strong>Admire</strong> to orbit the black hole with a little music for the journey.</p>
+    </section>
     <footer><a href="profile/">Tiernan Lindauer</a><a href="#hero">Back to the black hole ↑</a></footer>
   </div>
 </main>

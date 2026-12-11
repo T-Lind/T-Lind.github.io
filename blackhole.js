@@ -695,7 +695,7 @@ void main(){
   /* ================================================================
    * Camera state + interaction
    * ================================================================ */
-  const PRESET = { az: 0.55, el: 0.072, dist: 25, offX: 0.44, offY: 0 };
+  const PRESET = { az: 0.55, el: 0.072, dist: 25, offX: 0, offY: 0 };
   const state = {
     az: PRESET.az, el: PRESET.el, dist: PRESET.dist,
     tAz: PRESET.az, tEl: PRESET.el, tDist: PRESET.dist,
@@ -704,7 +704,6 @@ void main(){
   };
   const MIN_DIST = 9.0, MAX_DIST = 26.0;
   let immersive = false;
-  const portrait = window.matchMedia("(max-aspect-ratio: 11/10)");
   let motionPaused = reducedMotion.matches || saveData;
   let simulationTime = 0;
   let heroVisible = false;
@@ -725,14 +724,8 @@ void main(){
     lastRender = 0;
   }
   function setFraming() {
-    // The canvas fills the hero, so its optical axis uses the same
-    // fractional anchor as the responsive poster.
-    const layout = window.getComputedStyle(hero);
-    const x = parseFloat(layout.getPropertyValue("--hero-x")) / 100;
-    const y = parseFloat(layout.getPropertyValue("--hero-y")) / 100;
-    state.tOffX = immersive ? 0 : 2 * x - 1;
-    state.tOffY = immersive ? 0 : 1 - 2 * y;
-    state.tDist = immersive ? 20.0 : parseFloat(layout.getPropertyValue("--hero-distance")) || PRESET.dist;
+    state.tOffX = state.tOffY = 0;
+    state.tDist = immersive ? 20 : PRESET.dist;
     requestFrame();
   }
   const onUI = (e) => e.target && e.target.closest && e.target.closest("#ui, #site-nav, .site-search-dialog");
@@ -870,6 +863,7 @@ void main(){
    * ================================================================ */
   function updateMotion() {
     motionBtn.dataset.playing = String(!motionPaused);
+    motionBtn.querySelector("span").textContent = motionPaused ? "Play" : "Pause";
     motionBtn.setAttribute("aria-label", motionPaused ? "Play black hole animation" : "Pause black hole animation");
     caption.textContent = ready ? (motionPaused ? "Paused" : "Live view") : starting ? "Starting…" : "Still view";
     requestFrame();
@@ -1013,10 +1007,8 @@ void main(){
     const right = horizontal.map((x, i) => x * Math.cos(roll) - vertical[i] * Math.sin(roll));
     const up = cross(right, fwd);
     const portraitScale = Math.max(1.0, cssH / cssW * 0.91);
-    // Leave room for the title in portrait and on narrow laptops.
-    const scale = immersive ? portraitScale : portrait.matches
-      ? Math.max(1.85, cssH / cssW)
-      : Math.max(1, 1.48 * cssH / cssW);
+    // Match the poster's optical scale and keep the shadow centered on the title.
+    const scale = immersive ? portraitScale : Math.max(1 / 1.13, cssH / cssW / 1.75);
     const tanHalf = Math.tan(26.0 * Math.PI / 360) * scale;
 
     /* scene */
